@@ -239,7 +239,7 @@ def elaguer(lat0, lon0, lat1, lon1, lat2, lon2, visitees, taille, cotes):
 
 
 def router(lat_dep, lon_dep, lat_arr, lon_arr, vent, polaire, cotes=None, t_dep=0.0, dt=1.0,
-           taille=1.8, penalite=1 / 6, progression=None, vent_max=None, vagues_max=None):
+           taille=1.8, penalite=1 / 6, progression=None, vent_max=None, vagues_max=None, rayon=None):
     """Route la plus rapide entre deux points.
 
     t_dep       : heure de départ, en heures depuis le début de la prévision
@@ -248,13 +248,14 @@ def router(lat_dep, lon_dep, lat_arr, lon_arr, vent, polaire, cotes=None, t_dep=
     progression : fonction appelée à chaque pas avec le nombre d'heures déjà calculées
     vent_max, vagues_max : limites à ne pas dépasser, en nœuds et en mètres (None = pas de limite).
                   Un bateau bloqué par le mauvais temps attend sur place ; s'il est rattrapé, il est éliminé.
+    rayon       : les bateaux plus loin du départ que cette distance (milles) sont abandonnés (None = pas de limite)
     Sortie      : (route_lat, route_lon, duree, isochrones), avec duree = None si l'arrivée
                   n'est pas atteinte avant la fin de la prévision
     """
     lat, lon, am = np.array([lat_dep]), np.array([lon_dep]), np.array([0])
     historique = [(lat, lon, None)]
-    # Tableau des cases déjà visitées, deux fois plus grand que la zone (départ au milieu)
-    visitees = np.zeros([int(2 * 60 * (cote + 1) / taille) for cote in
+    # Tableau des cases déjà visitées, deux fois plus grand que la zone ou le rayon (départ au milieu)
+    visitees = np.zeros([int(2 * min(60 * (cote + 1), (rayon or np.inf) + 60) / taille) for cote in
                          (vent.nord - vent.sud, vent.est - vent.ouest)], bool)
     limites = vent_max is not None or vagues_max is not None
     retenus = np.array([False])                # bateaux près de l'arrivée, mais où le temps est trop mauvais
@@ -262,7 +263,10 @@ def router(lat_dep, lon_dep, lat_arr, lon_arr, vent, polaire, cotes=None, t_dep=
     n = 0
     while duree is None and t_dep + (n + 1) * dt <= vent.t_max + 1e-9:
         # --- 1. Chaque bateau encore dans la zone essaie tous les caps ---
-        actifs = np.flatnonzero(vent.dans_zone(lat, lon))
+        dedans = vent.dans_zone(lat, lon)
+        if rayon is not None:
+            dedans &= distance(lat_dep, lon_dep, lat, lon) < rayon
+        actifs = np.flatnonzero(dedans)
         if len(actifs) == 0:
             break
         dir_vent, force = vent.en(lat[actifs], lon[actifs], t_dep + n * dt)
@@ -358,22 +362,38 @@ def calculer(lat_dep, lon_dep, lat_arr, lon_arr, vent, polaire, cotes, t_dep, pr
         return {"erreur": "Au départ, le vent ou les vagues dépassent déjà ta limite. Essaie une autre heure de départ.",
                 "agrandir": False}
 
-    # Petites cases = route plus précise ; sur une longue route, des cases plus grandes gardent un calcul rapide
-    # Un bateau très rapide couvre aussi plus de mer à chaque heure
-    taille = float(np.clip(directe / 600, 1, 3) * max(1, polaire.max / 15))
-    r_lat, r_lon, duree, iso = router(lat_dep, lon_dep, lat_arr, lon_arr, vent, polaire, cotes, t_dep,
-                                      taille=taille, progression=progression, vent_max=vent_max, vagues_max=vagues_max)
+    # Petites cases = route plus précise ; sur une longue route, des cases plus grandes gardent un calcul rapide.
+    # Un bateau très rapide couvre aussi plus de mer à chaque heure.
+    rapide = max(1, polaire.max / 15)
+    normal = 1.0, float(np.clip(directe / 600, 1, 3) * rapide), None
+    # En une heure, un bateau ferait des lignes droites trop longues pour passer un goulet ou suivre une côte
+    # découpée. Sur un trajet court, on avance donc par quarts d'heure, avec des cases plus petites.
+    # Sur un trajet moyen, on ne le fait que si le calcul normal ne trouve pas de passage, car c'est plus long.
+    if directe < 100:
+        essais = [(0.25, 0.4 * rapide, 4 * directe + 100), normal]
+    elif directe < 600:
+        essais = [normal, (0.25, 0.5 * rapide, 4 * directe + 100)]
+    else:
+        essais = [normal]
+    manque_place = False           # True si la flotte s'est arrêtée avant la fin de la prévision
+    for dt, taille, rayon in essais:
+        r_lat, r_lon, duree, iso = router(lat_dep, lon_dep, lat_arr, lon_arr, vent, polaire, cotes, t_dep, dt,
+                                          taille, progression=progression, vent_max=vent_max,
+                                          vagues_max=vagues_max, rayon=rayon)
+        if duree is not None:
+            break
+        if rayon is None:
+            manque_place = t_dep + len(iso) * dt < vent.t_max
     if duree is None:
-        # Si la flotte s'est arrêtée avant la fin de la prévision, c'est qu'elle manquait de place
         return {"erreur": "Aucune route ne respecte tes limites de vent et de vagues. "
                           "Essaie une autre heure de départ ou des limites plus hautes." if limites else
                           "Pas d'arrivée possible avant la fin de la prévision (16 jours). "
-                          "Essaie un départ plus tôt ou une route plus courte.",
-                "agrandir": t_dep + len(iso) < vent.t_max, "prevision_courte": True}
+                          "Essaie un départ plus tôt, une route plus courte, ou des points un peu plus au large.",
+                "agrandir": manque_place, "prevision_courte": True}
 
     # Pour chaque point de la route : heure, vent, et cap / vitesse jusqu'au point suivant
     points, total = [], 0.0
-    heures = [float(k) for k in range(len(r_lat) - 1)] + [duree]
+    heures = [k * dt for k in range(len(r_lat) - 1)] + [duree]
     for k, h in enumerate(heures):
         dir_vent, force = vent.en(r_lat[k], r_lon[k], min(t_dep + h, vent.t_max))
         [vagues] = vent.lire([vent.h], r_lat[k], r_lon[k], min(t_dep + h, vent.t_max))
@@ -387,10 +407,10 @@ def calculer(lat_dep, lon_dep, lat_arr, lon_arr, vent, polaire, cotes, t_dep, pr
             p["cap"] = round(float(cap_vers(r_lat[k], r_lon[k], r_lat[k + 1], r_lon[k + 1]))) % 360
         points.append(p)
 
-    # Isochrones : toutes les 6, 12 ou 24 h selon la durée, et 400 points au plus chacune
-    ecart = 6 if duree < 96 else 12 if duree < 192 else 24
+    # Isochrones : toutes les 1, 6, 12 ou 24 h selon la durée, et 400 points au plus chacune
+    ecart = 1 if duree < 12 else 6 if duree < 96 else 12 if duree < 192 else 24
     isochrones = []
-    for la, lo in iso[ecart::ecart]:
+    for la, lo in iso[int(ecart / dt)::int(ecart / dt)]:
         saut = len(la) // 400 + 1
         isochrones.append([[round(float(a), 3), round(float(b), 3)] for a, b in zip(la[::saut], lo[::saut])])
     bord = (max(r_lat) > vent.nord - 1 or min(r_lat) < vent.sud + 1

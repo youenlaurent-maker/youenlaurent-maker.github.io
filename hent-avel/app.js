@@ -1,8 +1,8 @@
 // Hent Avel : la page. Elle affiche la carte, le vent et la route.
 // Le calcul lui-même est dans routeur_web.py, lancé par calcul.js.
 
-import { lireInfos, lireExemple, chargerBloc, modulo } from "./donnees.js?v=4";
-import { bateau, parDefaut, preparerBateaux } from "./bateaux.js?v=4";
+import { lireInfos, lireExemple, chargerBloc, modulo } from "./donnees.js?v=5";
+import { bateau, parDefaut, preparerBateaux } from "./bateaux.js?v=5";
 
 const HEURE = 3600 * 1000;                      // une heure, en millisecondes
 
@@ -305,7 +305,7 @@ $("lecture").addEventListener("click", () => {
 // Python pèse une vingtaine de Mo : on ne le charge que si le visiteur s'en sert.
 function demarrerCalcul() {
   if (worker || !infos) return;
-  worker = new Worker("calcul.js?v=4", { type: "module" });
+  worker = new Worker("calcul.js?v=5", { type: "module" });
   worker.onmessage = ({ data }) => {
     if (data.message) return dire(data.message);
     if (data.essai) return ajouterEssai(data.essai);
@@ -438,7 +438,7 @@ $("gpx").addEventListener("click", () => {
   const points = route.points.map((p) => {
     const ms = route.debut + p.h * HEURE;
     return `    <rtept lat="${p.lat.toFixed(4)}" lon="${(modulo(p.lon + 180, 360) - 180).toFixed(4)}">`
-      + `<time>${new Date(ms).toISOString().slice(0, 19)}Z</time><name>H+${Math.round(p.h)}</name></rtept>`;
+      + `<time>${new Date(ms).toISOString().slice(0, 19)}Z</time><name>H+${Math.round(p.h * 100) / 100}</name></rtept>`;
   });
   const gpx = `<?xml version="1.0" encoding="UTF-8"?>
 <gpx version="1.1" creator="Hent Avel" xmlns="http://www.topografix.com/GPX/1/1">

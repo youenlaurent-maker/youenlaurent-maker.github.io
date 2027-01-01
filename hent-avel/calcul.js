@@ -1,14 +1,14 @@
 // Le calcul de la route, dans un « worker » : un programme qui tourne à côté de la page,
 // pour qu'elle ne se fige pas pendant ce temps. Il fait tourner routeur_web.py avec Pyodide.
 import { loadPyodide } from "https://cdn.jsdelivr.net/pyodide/v314.0.8/full/pyodide.mjs";
-import { telecharger, chargerBloc, chargerCarreaux, chargerCotes, carreauxDe } from "./donnees.js?v=4";
+import { telecharger, chargerBloc, chargerCarreaux, chargerCotes, carreauxDe } from "./donnees.js?v=5";
 
 const local = (nom) => new URL(nom, import.meta.url);
 const dire = (message) => postMessage({ message });
 
 // Chargement de Python, une seule fois
 const pret = (async () => {
-  const [py, routeur] = await Promise.all([loadPyodide(), telecharger(local("routeur_web.py?v=4")).then((r) => r.text())]);
+  const [py, routeur] = await Promise.all([loadPyodide(), telecharger(local("routeur_web.py?v=5")).then((r) => r.text())]);
   await py.loadPackage(["numpy", "shapely"]);
   py.FS.writeFile("routeur_web.py", routeur);
   py.runPython(`
@@ -63,7 +63,7 @@ async function router(py, { infos, depart, arrivee, t_dep, vent_max, vagues_max 
     && lon > e.ouest + 1 && lon < e.ouest + (e.nb_lon - 1) * e.pas - 1;
   if (dedans(depart) && dedans(arrivee) && t_dep < e.heures.at(-1)) {
     const zone = await chargerZone(py, infos.dossier + "europe", () => chargerBloc(infos, "europe"),
-      async () => [[await (await telecharger(local("cotes/europe.json"))).text(), 0]]);
+      async () => [[await (await telecharger(local("cotes/europe.json?v=5"))).text(), 0]]);
     const resultat = lancer(zone);
     if (!resultat.agrandir && !resultat.prevision_courte) return { resultat, zone };
   }
