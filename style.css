@@ -107,3 +107,7 @@ footer { padding: 24px 0 40px; background: var(--nuit); color: #9fb4c6; font-siz
   .projets, .projet.phare, .deux-colonnes, .competences { grid-template-columns: 1fr; }
   .voile { grid-template-columns: 1fr; }
 }
+
+/* Petit projet : sur toute la largeur, plus discret */
+.projet.petit { grid-column: 1 / -1; background: #fff; }
+.projet.petit h3 { font-size: 19px; }
