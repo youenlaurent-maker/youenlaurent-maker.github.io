@@ -1,8 +1,8 @@
 // Hent Avel : la page. Elle affiche la carte, le vent et la route.
 // Le calcul lui-même est dans routeur_web.py, lancé par calcul.js.
 
-import { lireInfos, lireExemple, chargerBloc, modulo } from "./donnees.js?v=5";
-import { bateau, parDefaut, preparerBateaux } from "./bateaux.js?v=5";
+import { lireInfos, lireExemple, chargerBloc, modulo } from "./donnees.js?v=6";
+import { bateau, parDefaut, preparerBateaux } from "./bateaux.js?v=6";
 
 const HEURE = 3600 * 1000;                      // une heure, en millisecondes
 
@@ -182,7 +182,7 @@ function montrerMeteo(instant = dateChoisie()) {
       const lire = (n) => ((1 - w) * bloc.valeurs[n * debut + a] + w * bloc.valeurs[n * debut + a + taille]) / 10;
       if (afficher === "vagues") {
         const hauteur = lire(2);
-        if (hauteur < 0.05) continue;                                // terre, ou pas de donnée
+        if (hauteur < 0.05) continue;                                // négatif = à terre, 0 = pas de donnée
         const [, fond, encre] = VAGUES.find(([limite]) => hauteur < limite);
         L.marker([lat, lon], {
           interactive: false, keyboard: false,
@@ -305,7 +305,7 @@ $("lecture").addEventListener("click", () => {
 // Python pèse une vingtaine de Mo : on ne le charge que si le visiteur s'en sert.
 function demarrerCalcul() {
   if (worker || !infos) return;
-  worker = new Worker("calcul.js?v=5", { type: "module" });
+  worker = new Worker("calcul.js?v=6", { type: "module" });
   worker.onmessage = ({ data }) => {
     if (data.message) return dire(data.message);
     if (data.essai) return ajouterEssai(data.essai);
