@@ -7,7 +7,7 @@
   <meta name="description" content="Choisis un départ et une arrivée : Hent Avel calcule la route la plus rapide à la voile avec la dernière prévision de vent.">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"
         integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
-  <link rel="stylesheet" href="style.css?v=2">
+  <link rel="stylesheet" href="style.css?v=3">
 </head>
 <body>
   <aside>
@@ -23,6 +23,12 @@
       </div>
       <button type="button" id="placer">Placer deux nouveaux points</button>
       <p class="aide" id="aide">Tu peux aussi déplacer les deux marqueurs sur la carte.</p>
+
+      <p class="bateau">Bateau <output id="nom-bateau">Bateau par défaut</output></p>
+      <button type="button" id="changer-bateau">Choisir mon bateau</button>
+      <label for="pourcentage">Performance <output id="texte-pourcentage">100 %</output></label>
+      <input type="range" id="pourcentage" min="50" max="110" step="5" value="100">
+      <p class="aide">100 % est la vitesse idéale du bateau. Un équipage en croisière est souvent plus près de 80 ou 90 %.</p>
 
       <label for="date">Heure de départ (heure locale)</label>
       <input type="datetime-local" id="date" step="3600" required>
@@ -42,9 +48,10 @@
 
     <footer>
       <p id="prevision"></p>
-      <p>Le bateau est théorique : sa polaire est inventée. Le courant, les vagues, les petits cailloux
+      <p>Les vitesses des bateaux sont théoriques et leur origine n'est pas toujours connue. Le courant, les vagues, les petits cailloux
          et les règles de trafic ne sont pas pris en compte. <strong>Ne pas utiliser pour naviguer.</strong></p>
-      <p>Vent : GFS (NOAA). Côtes : Natural Earth. Projet de Youen Laurent.</p>
+      <p>Vent : GFS (NOAA). Côtes : Natural Earth. Projet de Youen Laurent.
+         <a href="credits.html">Crédits et licences</a></p>
     </footer>
   </aside>
 
@@ -63,8 +70,41 @@
     </div>
   </main>
 
+  <dialog id="fenetre-bateau" aria-labelledby="titre-bateau">
+    <div class="entete">
+      <h2 id="titre-bateau">Choisir un bateau</h2>
+      <button type="button" id="fermer-bateau">Fermer</button>
+    </div>
+    <div class="colonnes">
+      <div class="gauche">
+        <label for="recherche">Chercher un modèle</label>
+        <input type="search" id="recherche" placeholder="First 31.7, Lagoon 380…" autocomplete="off">
+        <p id="compte" class="aide" role="status">Chargement de la liste…</p>
+        <ul id="trouves"></ul>
+        <details>
+          <summary>Mon bateau n'est pas dans la liste</summary>
+          <p class="aide">Ouvre le fichier de ta polaire (.pol, .csv ou .txt), ou colle-la ici. Première ligne : la force du vent
+            en nœuds. Ensuite, une ligne par angle au vent : l'angle, puis les vitesses.</p>
+          <label for="nom-perso">Nom du bateau</label>
+          <input type="text" id="nom-perso" maxlength="40">
+          <label for="fichier-polaire">Fichier</label>
+          <input type="file" id="fichier-polaire" accept=".pol,.csv,.txt,.plr">
+          <label for="texte-polaire">Ou le tableau</label>
+          <textarea id="texte-polaire" rows="7" spellcheck="false" placeholder="TWA;6;12;20&#10;45;4,5;6,2;6,8&#10;90;5,3;7,4;8,5&#10;150;3,9;6,1;7,9"></textarea>
+          <p id="erreur-polaire" role="alert"></p>
+          <button type="button" id="lire-polaire">Vérifier ma polaire</button>
+        </details>
+        <button type="button" id="remettre" class="discret">Revenir au bateau par défaut</button>
+      </div>
+      <div class="droite">
+        <div id="fiche"></div>
+        <button type="button" id="prendre" class="principal" disabled>Choisir ce bateau</button>
+      </div>
+    </div>
+  </dialog>
+
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"
           integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
-  <script type="module" src="app.js?v=2"></script>
+  <script type="module" src="app.js?v=3"></script>
 </body>
 </html>

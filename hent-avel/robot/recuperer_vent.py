@@ -25,7 +25,7 @@ import numpy as np
 
 DOSSIER_SITE = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(DOSSIER_SITE))
-from routeur_web import Vent, calculer, charger_cotes  # noqa: E402
+from routeur_web import POLAIRE_DEFAUT, Polaire, Vent, calculer, charger_cotes  # noqa: E402
 
 # --- Réglages ---
 EUROPE = {"nord": 60, "sud": 35, "ouest": -20, "est": 10}    # zone détaillée, en degrés
@@ -143,7 +143,8 @@ def main(sortie: Path) -> None:
     # Route affichée à l'ouverture : départ à la prochaine heure ronde
     cotes = charger_cotes([((DOSSIER_SITE / "cotes" / "europe.json").read_text(encoding="utf-8"), 0)])
     t_dep = math.ceil((datetime.now(timezone.utc) - run).total_seconds() / 3600)
-    route = calculer(*BREST, *FASTNET, Vent(infos["europe"], europe.tobytes()), cotes, t_dep)
+    route = calculer(*BREST, *FASTNET, Vent(infos["europe"], europe.tobytes()),
+                     Polaire(POLAIRE_DEFAUT), cotes, t_dep)
     print("Brest -> Fastnet :", route.get("erreur") or f"{route['duree']} h")
     (sortie / "route.json").write_text(json.dumps(route, ensure_ascii=False), encoding="utf-8")
     (sortie / "infos.json").write_text(json.dumps(infos), encoding="utf-8")

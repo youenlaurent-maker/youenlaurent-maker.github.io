@@ -79,3 +79,60 @@ main { position: relative; display: flex; flex-direction: column; min-width: 0; 
 
 #fiabilite { margin-top: 12px; }
 #fiabilite:empty { display: none; }
+
+/* --- Choix du bateau --- */
+.bateau { display: flex; gap: 8px; margin-top: 8px; padding-bottom: 6px; border-bottom: 1px solid var(--trait); }
+.bateau output { margin-left: auto; font-weight: 600; text-align: right; }
+label output { float: right; font-variant-numeric: tabular-nums; }
+#pourcentage { width: 100%; height: 24px; accent-color: var(--encre); }
+a { color: #1f5f96; }
+dialog {
+  width: min(920px, 94vw); height: min(760px, 92vh); margin: auto; padding: 0; border: 0; border-radius: 10px;
+  color: inherit; background: var(--papier); box-shadow: 0 12px 50px rgb(0 0 0 / 0.35);
+}
+dialog[open] { display: flex; flex-direction: column; }
+dialog::backdrop { background: rgb(16 38 59 / 0.55); }
+.entete { display: flex; align-items: center; justify-content: space-between; padding: 14px 20px; border-bottom: 1px solid var(--trait); }
+.entete h2 { font-size: 20px; }
+.entete button { width: auto; }
+.colonnes { flex: 1; display: grid; grid-template-columns: 340px 1fr; min-height: 0; }
+.gauche { display: flex; flex-direction: column; gap: 8px; padding: 16px 20px; overflow-y: auto; border-right: 1px solid var(--trait); }
+.gauche input:not([type="file"]), textarea {
+  width: 100%; min-height: 44px; padding: 8px 12px; border: 1px solid #8a9bab; border-radius: 6px; background: #fff; color: inherit; font: inherit;
+}
+textarea { font: 13px/1.5 ui-monospace, Consolas, monospace; }
+#trouves { flex: 1 0 220px; overflow-y: auto; padding: 0; list-style: none; border: 1px solid var(--trait); border-radius: 6px; background: #fff; }
+#trouves button { min-height: 40px; border: 0; border-bottom: 1px solid var(--trait); border-radius: 0; font-weight: 400; text-align: left; }
+#trouves button:hover { background: #eaf1f6; }
+#trouves button[aria-pressed="true"] { background: var(--encre); color: #fff; }
+details { flex: none; }
+details label { display: block; }
+details > * + * { margin-top: 8px; }
+summary { min-height: 32px; font-weight: 600; cursor: pointer; }
+#erreur-polaire { color: #8c1d18; }
+#erreur-polaire:empty { display: none; }
+button.discret { flex: none; border-color: transparent; background: none; font-weight: 400; text-decoration: underline; }
+.droite { display: flex; flex-direction: column; min-height: 0; }
+#fiche { flex: 1; display: grid; gap: 14px; align-content: start; padding: 16px 20px; overflow-y: auto; }
+#fiche h3 { font-size: 22px; line-height: 1.2; }
+#fiche h4 { font-size: 15px; }
+#prendre { flex: none; width: auto; margin: 12px 20px 16px; }
+figure img { display: block; width: 100%; max-height: 340px; object-fit: contain; border-radius: 6px; background: var(--trait); }
+figcaption { margin-top: 4px; font-size: 12px; color: var(--discret); }
+.caracteristiques { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 20px; }
+.caracteristiques dd { font-weight: 600; }
+.polaire svg { display: block; width: 100%; max-width: 260px; margin: auto; }
+.polaire text { font-size: 7.5px; fill: var(--discret); }
+.polaire .grille { fill: none; stroke: var(--trait); stroke-width: 0.8; }
+.vents { display: flex; justify-content: center; gap: 14px; font-size: 13px; }
+.vents i { display: inline-block; width: 14px; height: 3px; margin-right: 5px; vertical-align: middle; }
+.proches { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 13px; }
+.proches button { width: auto; min-height: 36px; padding: 4px 10px; font-size: 13px; }
+@media (max-width: 760px) {
+  dialog { width: 100vw; max-width: 100vw; height: 100dvh; max-height: 100dvh; border-radius: 0; }
+  .colonnes { display: block; overflow-y: auto; }
+  .gauche { overflow: visible; border-right: 0; }
+  #trouves { flex: none; height: 220px; }
+  #fiche { overflow: visible; }
+  #prendre { position: sticky; bottom: 0; width: calc(100% - 40px); }
+}
