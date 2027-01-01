@@ -64,3 +64,21 @@ footer { padding-top: 32px; padding-bottom: 48px; font-size: 14px; color: var(--
   .projet { grid-template-columns: 1fr; }
 }
 footer hr { margin-bottom: 24px; border: 0; border-top: 1px solid var(--trait); }
+
+/* --- Frise : expériences et formation --- */
+.frise { list-style: none; padding: 0; border-left: 2px solid var(--trait); }
+.frise li { position: relative; padding: 0 0 28px 24px; }
+.frise li::before {
+  content: ""; position: absolute; left: -7px; top: 6px;
+  width: 12px; height: 12px; border-radius: 50%; background: var(--accent);
+}
+.frise li:last-child { padding-bottom: 0; }
+.frise h3 { margin: 2px 0 6px; font-size: 19px; }
+.frise p { max-width: 42em; }
+.date { font-size: 14px; color: var(--discret); }
+
+/* --- Colonnes : compétences, vie en dehors --- */
+.colonnes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; }
+.frise + .colonnes { margin-top: 40px; }
+.colonnes h3 { margin: 0 0 6px; font-size: 18px; }
+@media (max-width: 720px) { .colonnes { grid-template-columns: 1fr; } }
