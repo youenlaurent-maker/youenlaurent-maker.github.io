@@ -3,9 +3,9 @@
 Lancé par GitHub (voir .github/workflows/vent-gfs.yml). Écrit dans le dossier donné :
   infos.json            date de la prévision et description des fichiers ci-dessous
   route.json            la route Brest -> Fastnet, affichée à l'ouverture de la page
-  <date>/europe.bin     vent détaillé près de l'Europe : 0,25°, toutes les 3 h, 7 jours
-  <date>/apercu.bin     vent du monde très simplifié, pour dessiner les flèches
-  <date>/L_C.bin        vent du monde en carreaux de 30° (ligne L, colonne C) : 0,5°, 6 h, 16 jours
+  <date>/europe.bin     vent et vagues détaillés près de l'Europe : 0,25°, toutes les 3 h, 7 jours
+  <date>/apercu.bin     vent et vagues du monde très simplifiés, pour dessiner la carte
+  <date>/L_C.bin        vent et vagues du monde en carreaux de 30° (ligne L, colonne C) : 0,5°, 6 h, 16 jours
 
 Essai : python recuperer_vent.py donnees
 """
@@ -33,11 +33,15 @@ HEURES_EUROPE = list(range(0, 169, 3))
 HEURES_MONDE = list(range(0, 385, 6))                        # GFS s'arrête à 384 h (16 jours)
 CARREAU = 30                                                 # côté d'un carreau, en degrés
 BREST, FASTNET = (48.3, -5.0), (51.4, -9.6)
+FORMAT = "b"          # à changer si le contenu des fichiers change : le navigateur garde les anciens en mémoire
 SOURCE = "https://noaa-gfs-bdp-pds.s3.amazonaws.com"         # copie publique de GFS
 
 
-def adresse(run: datetime, h: int) -> str:
-    return f"{SOURCE}/gfs.{run:%Y%m%d}/{run:%H}/atmos/gfs.t{run:%H}z.pgrb2.0p25.f{h:03d}"
+def adresse(run: datetime, h: int, vagues: bool = False) -> str:
+    dossier = f"{SOURCE}/gfs.{run:%Y%m%d}/{run:%H}"
+    if vagues:
+        return f"{dossier}/wave/gridded/gfswave.t{run:%H}z.global.0p25.f{h:03d}.grib2"
+    return f"{dossier}/atmos/gfs.t{run:%H}z.pgrb2.0p25.f{h:03d}"
 
 
 def lire(url: str, plage: str | None = None) -> bytes:
@@ -63,49 +67,72 @@ def derniere_prevision() -> datetime:
     run = maintenant.replace(hour=maintenant.hour // 6 * 6, minute=0, second=0, microsecond=0)
     for _ in range(8):
         try:
-            lire(adresse(run, HEURES_MONDE[-1]) + ".idx")
+            for vagues in (False, True):
+                lire(adresse(run, HEURES_MONDE[-1], vagues) + ".idx")
             return run
         except urllib.error.HTTPError:
             run -= timedelta(hours=6)
     raise SystemExit("Aucune prévision GFS récente trouvée.")
 
 
+def champs(url: str, voulus: dict) -> list[np.ndarray]:
+    """Lit quelques variables d'un fichier GRIB. voulus = {nom: niveau}.
+
+    L'index .idx donne la position de chaque variable : on ne télécharge que celles-là,
+    soit environ 2 Mo au lieu de 500 Mo pour le vent.
+    """
+    lignes = [li.split(":") for li in lire(url + ".idx").decode().splitlines()]
+    trouves = {}
+    for n, li in enumerate(lignes):
+        if voulus.get(li[3]) == li[4]:
+            fin = int(lignes[n + 1][1]) - 1 if n + 1 < len(lignes) else ""
+            message = eccodes.codes_new_from_message(lire(url, f"bytes={li[1]}-{fin}"))
+            trouves[li[3]] = eccodes.codes_get_values(message).reshape(721, 1440)
+            eccodes.codes_release(message)
+    return [trouves[nom] for nom in voulus]
+
+
+def boucher(vagues: np.ndarray, fois: int = 3) -> np.ndarray:
+    """Prolonge les vagues de quelques points vers la terre, pour pouvoir interpoler près des côtes.
+
+    Un point sans donnée prend la moyenne de ses voisins connus. Ce qui reste inconnu
+    (terres, mer Noire, grands lacs, banquise) vaut 0.
+    """
+    for _ in range(fois):
+        voisins = np.stack([np.roll(vagues, (i, j), (0, 1)) for i in (-1, 0, 1) for j in (-1, 0, 1)])
+        connus = np.isfinite(voisins)
+        somme = np.where(connus, voisins, 0).sum(0)
+        vagues = np.where(np.isfinite(vagues), vagues, somme / np.where(connus.any(0), connus.sum(0), np.nan))
+    return np.nan_to_num(vagues)
+
+
 def carte(run: datetime, h: int) -> np.ndarray:
-    """u et v à 10 m sur toute la Terre, en dixièmes de m/s : tableau (2, 721, 1440).
+    """u et v à 10 m en dixièmes de m/s, puis hauteur des vagues en dixièmes de m : tableau (3, 721, 1440).
 
     Lignes de 90° N à 90° S, colonnes de 0 à 359,75° E, tous les 0,25°.
     """
-    url = adresse(run, h)
-    # L'index .idx donne la position de chaque variable : on ne télécharge que u et v,
-    # soit environ 2 Mo au lieu de 500 Mo.
-    lignes = [li.split(":") for li in lire(url + ".idx").decode().splitlines()]
-    champs = {}
-    for n, li in enumerate(lignes):
-        if li[3] in ("UGRD", "VGRD") and li[4] == "10 m above ground":
-            fin = int(lignes[n + 1][1]) - 1 if n + 1 < len(lignes) else ""
-            message = eccodes.codes_new_from_message(lire(url, f"bytes={li[1]}-{fin}"))
-            champs[li[3]] = eccodes.codes_get_values(message).reshape(721, 1440)
-            eccodes.codes_release(message)
-    uv = np.array([champs["UGRD"], champs["VGRD"]])
-    if not np.isfinite(uv).all() or np.abs(uv).max() > 120:
-        raise SystemExit(f"Vent incohérent à {h} h : on garde les données précédentes.")
-    return np.round(uv * 10).astype("<i2")
+    u, v = champs(adresse(run, h), {"UGRD": "10 m above ground", "VGRD": "10 m above ground"})
+    [vagues] = champs(adresse(run, h, vagues=True), {"HTSGW": "surface"})
+    vagues = np.where(vagues > 1000, np.nan, vagues)           # 9999 = pas de donnée (terre)
+    if not np.isfinite([u, v]).all() or np.abs([u, v]).max() > 120 or not 1 < np.nanmax(vagues) < 40:
+        raise SystemExit(f"Données incohérentes à {h} h : on garde les précédentes.")
+    return np.round(np.array([u, v, boucher(vagues)]) * 10).astype("<i2")
 
 
-def ecrire(chemin: Path, uv: np.ndarray) -> None:
-    """Enregistre un bloc de vent compressé.
+def ecrire(chemin: Path, bloc: np.ndarray) -> None:
+    """Enregistre un bloc de données compressé.
 
     On écrit l'écart avec la colonne précédente plutôt que la valeur : ce sont de petits nombres,
     qui se compressent beaucoup mieux. La page refait l'addition (voir donnees.js).
     """
-    ecarts = np.diff(uv, axis=-1, prepend=np.zeros_like(uv[..., :1]))
+    ecarts = np.diff(bloc, axis=-1, prepend=np.zeros_like(bloc[..., :1]))
     chemin.write_bytes(gzip.compress(ecarts.astype("<i2").tobytes(), 9, mtime=0))
 
 
 def main(sortie: Path) -> None:
     run = derniere_prevision()
     print("Prévision GFS du", run)
-    dossier = sortie / f"{run:%Y%m%d%H}"
+    dossier = sortie / f"{run:%Y%m%d%H}{FORMAT}"
     dossier.mkdir(parents=True, exist_ok=True)
 
     lignes = np.arange((90 - EUROPE["nord"]) * 4, (90 - EUROPE["sud"]) * 4 + 1)
@@ -120,7 +147,7 @@ def main(sortie: Path) -> None:
     with ThreadPoolExecutor(6) as groupe:                      # 6 téléchargements à la fois
         cartes = list(groupe.map(preparer, heures))
     europe = np.stack([c[0] for c in cartes if c[0] is not None], axis=1)
-    monde = np.stack([c[1] for c in cartes if c[1] is not None], axis=1)     # (2, heures, 361, 720)
+    monde = np.stack([c[1] for c in cartes if c[1] is not None], axis=1)     # (3, heures, 361, 720)
 
     ecrire(dossier / "europe.bin", europe)
     apercu = monde[:, :, :301:5, ::5]                          # un point tous les 2,5°, jusqu'à 60° S
