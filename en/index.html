@@ -1,0 +1,194 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Youen Laurent, engineering student in computational fluid dynamics</title>
+  <meta name="description" content="Portfolio of Youen Laurent: engineering student at SeaTech, computational fluid dynamics, naval architecture and sailing.">
+  <link rel="alternate" hreflang="fr" href="../">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&display=swap">
+  <link rel="stylesheet" href="../style.css?v=3">
+</head>
+<body>
+
+  <!-- English version of ../index.html : keep both pages in step -->
+  <header class="bandeau">
+    <div class="contenu barre">
+      <a href="./">YL</a>
+      <p class="langue"><a href="../" hreflang="fr" lang="fr">FR</a><a href="./" aria-current="page">EN</a></p>
+    </div>
+    <div class="contenu">
+      <div class="presentation">
+        <p class="position">48°40′ N 3°55′ W · Carantec &nbsp;→&nbsp; 43°07′ N 5°56′ E · Toulon</p>
+        <h1>Youen Laurent</h1>
+        <p class="accroche">
+          Engineering student at SeaTech in computational fluid dynamics. I have been sailing since childhood,
+          and I want to become an ocean racing engineer.
+        </p>
+        <nav>
+          <a href="#projets">Projects</a>
+          <a href="#parcours">Background</a>
+          <a href="#en-dehors">Beyond work</a>
+          <a href="#contact">Contact</a>
+        </nav>
+      </div>
+    </div>
+  </header>
+
+  <main class="contenu">
+
+    <section id="projets">
+      <p class="numero">01</p>
+      <h2>Projects</h2>
+      <div class="projets">
+
+        <article class="projet phare">
+          <img src="../images/hent-avel-carte.png" width="811" height="761"
+               alt="Map of the computed route from Brest to the Fastnet, with isochrones every 6 hours over the wind field">
+          <div class="texte">
+            <p class="cadre">Personal project · since December 2026</p>
+            <h3>Hent Avel, an offshore racing router</h3>
+            <p>
+              Pick a start and a finish, and Hent Avel computes the fastest sailing route with the latest
+              wind forecast. I wrote the isochrone algorithm step by step in Python: boat polar, tacking penalty,
+              GFS wind interpolated in space and time, coastlines to avoid.
+            </p>
+            <ul class="points-cles">
+              <li>Brest → Fastnet in 40.9 h with the real wind of 28 December 2026</li>
+              <li>Wind and waves updated automatically, worldwide</li>
+              <li>488 boat polars to choose from, or import your own</li>
+            </ul>
+            <ul class="outils"><li>Python</li><li>NumPy</li><li>xarray</li><li>Shapely</li><li>Pyodide</li><li>Leaflet</li><li>GitHub Actions</li></ul>
+            <a class="bouton" href="../hent-avel/">Try the router (in French)</a>
+          </div>
+        </article>
+
+        <article class="projet">
+          <p class="cadre">Naval architecture · SeaTech year 2 · 7 students · 2026</p>
+          <h3>The Hood, seakeeping of a battlecruiser</h3>
+          <p>
+            Stability and motions of HMS Hood in North Atlantic waves: mass and centre of gravity,
+            GM of 1.76 m, roll period of 14.6 s, then heave, roll and pitch from the RAOs.
+          </p>
+          <p><strong>My part:</strong> the JONSWAP sea state in Python and the spectral analysis of the responses.</p>
+          <ul class="outils"><li>Python</li><li>SciPy</li><li>LaTeX</li><li>JONSWAP</li><li>RAO</li></ul>
+          <a class="bouton discret" href="../documents/rapport-the-hood.pdf">Read the report (PDF)</a>
+        </article>
+
+        <article class="projet">
+          <p class="cadre">CS Group project · SeaTech year 1 · 11 students · 2026</p>
+          <h3>Checking AIS data with images</h3>
+          <p>
+            A ship can spoof or switch off its AIS. The idea: photograph ships from the shore and compare what
+            we see (type, size, position, heading) with what they declare. Tested in Toulon: heading within 2 %,
+            size within 14 %.
+          </p>
+          <p><strong>My part:</strong> the YOLOv8 model that detects and classifies ships (900 annotated images, 9 classes, F1 score of 0.81).</p>
+          <ul class="outils"><li>Python</li><li>YOLOv8</li><li>CVAT</li><li>PostgreSQL</li></ul>
+        </article>
+
+      </div>
+    </section>
+
+    <section id="parcours">
+      <p class="numero">02</p>
+      <h2>Background</h2>
+      <div class="deux-colonnes">
+        <div>
+          <h3 class="sous-titre" style="margin-top:0">Experience</h3>
+          <ul class="frise" style="margin-top:16px">
+            <li>
+              <p class="date">Apr – Jul 2027 · upcoming</p>
+              <h3>Research internship, Victoria University of Wellington</h3>
+              <p>New Zealand. Wave–structure interaction of a wave-energy buoy: Boussinesq equations, finite elements, Python.</p>
+            </li>
+            <li>
+              <p class="date">Jun – Jul 2026</p>
+              <h3>Worker internship, Bord à Bord</h3>
+              <p>Builder of aluminium boats and sailboats: installing navigation electronics and sea trials before delivery.</p>
+            </li>
+            <li>
+              <p class="date">2022 – 2026</p>
+              <h3>Sailing instructor, Carantec nautical centre</h3>
+              <p>Courses in Optimist, Catsy, Topaz 12, T1 and RS Cat 16, for children and adults. CQP Initiateur Voile certificate.</p>
+            </li>
+          </ul>
+        </div>
+        <div>
+          <h3 class="sous-titre" style="margin-top:0">Education</h3>
+          <ul class="frise" style="margin-top:16px">
+            <li>
+              <p class="date">2025 – 2028</p>
+              <h3>SeaTech, University of Toulon</h3>
+              <p>MSc-level engineering degree, computational fluid dynamics: numerical methods, finite elements, hydrodynamics. Electives in naval architecture and marine waves.</p>
+            </li>
+            <li>
+              <p class="date">2023 – 2025</p>
+              <h3>Preparatory classes for engineering schools, Lycée Kerichen, Brest</h3>
+            </li>
+            <li>
+              <p class="date">2023</p>
+              <h3>Baccalauréat with honours, Lycée Tristan Corbière, Morlaix</h3>
+              <p>Mathematics, physics and chemistry, European section.</p>
+            </li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="competences">
+        <div><h3>Software</h3><p>OpenFOAM, Abaqus, 3DEXPERIENCE, Simulink, Granta, LaTeX</p></div>
+        <div><h3>Programming</h3><p>Python, Fortran 90, MATLAB, C</p></div>
+        <div><h3>Languages</h3><p>French, English, Spanish</p></div>
+      </div>
+    </section>
+
+    <section id="en-dehors">
+      <p class="numero">03</p>
+      <h2>Beyond work</h2>
+
+      <div class="voile">
+        <svg viewBox="0 0 80 80" aria-hidden="true">
+          <path d="M40 8 L40 56 L14 56 Z" fill="#fff"/>
+          <path d="M44 16 Q62 36 60 56 L44 56 Z" fill="#c2255c"/>
+          <path d="M10 60 L70 60 L62 70 L18 70 Z" fill="#9fb4c6"/>
+        </svg>
+        <div>
+          <h3>Sailing, always</h3>
+          <p>From Optimist to catamarans, and racing too: RCM 2026 on a Grand Surprise with the SeaTech Sailing Team.</p>
+        </div>
+      </div>
+
+      <h3 class="sous-titre">Volunteering</h3>
+      <ul class="etiquettes">
+        <li>Football manager, SeaTech sports office</li>
+        <li>Member of the SeaTech Sailing Team</li>
+      </ul>
+
+      <h3 class="sous-titre">Also</h3>
+      <ul class="etiquettes">
+        <li>Football</li>
+        <li>Travelling</li>
+      </ul>
+    </section>
+
+  </main>
+
+  <section class="contact" id="contact">
+    <div class="contenu">
+      <p class="numero">04</p>
+      <h2>Contact</h2>
+      <ul class="liens">
+        <li><span>Email</span><a href="mailto:youen.laurent@gmail.com">youen.laurent@gmail.com</a></li>
+        <li><span>Phone</span><a href="tel:+33769902902">+33 7 69 90 29 02</a></li>
+        <li><span>GitHub</span><a href="https://github.com/youenlaurent-maker">youenlaurent-maker</a></li>
+      </ul>
+    </div>
+  </section>
+  <footer>
+    <div class="contenu">© 2027 Youen Laurent · Hosted on GitHub Pages</div>
+  </footer>
+
+</body>
+</html>

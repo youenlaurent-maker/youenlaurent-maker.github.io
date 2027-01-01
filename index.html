@@ -5,170 +5,197 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Youen Laurent, élève ingénieur en mécanique des fluides</title>
   <meta name="description" content="Portfolio de Youen Laurent : élève ingénieur à SeaTech, mécanique des fluides numérique, architecture navale et voile.">
-  <link rel="stylesheet" href="style.css?v=2">
+  <link rel="alternate" hreflang="en" href="en/">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&display=swap">
+  <link rel="stylesheet" href="style.css?v=3">
 </head>
 <body>
 
-  <!-- ===== En-tête : ton nom et une phrase qui te résume ===== -->
-  <header class="entete">
-    <p class="surtitre">Mécanique des fluides · Architecture navale · Voile</p>
-    <h1>Youen Laurent</h1>
-    <p class="accroche">
-      Élève ingénieur à SeaTech (Université de Toulon), en mécanique des fluides numérique.
-      Je navigue depuis l'enfance, et mon objectif est de devenir ingénieur en course au large.
-    </p>
-    <nav>
-      <a href="#projets">Projets</a>
-      <a href="#experiences">Expériences</a>
-      <a href="#formation">Formation</a>
-      <a href="#en-dehors">En dehors</a>
-    </nav>
+  <!-- ===== Bandeau : nom, accroche, menu ===== -->
+  <header class="bandeau">
+    <div class="contenu barre">
+      <a href="./">YL</a>
+      <p class="langue"><a href="./" aria-current="page">FR</a><a href="en/" hreflang="en" lang="en">EN</a></p>
+    </div>
+    <div class="contenu">
+      <div class="presentation">
+        <p class="position">48°40′ N 3°55′ O · Carantec &nbsp;→&nbsp; 43°07′ N 5°56′ E · Toulon</p>
+        <h1>Youen Laurent</h1>
+        <p class="accroche">
+          Élève ingénieur à SeaTech en mécanique des fluides numérique. Je navigue depuis l'enfance,
+          et je veux devenir ingénieur en course au large.
+        </p>
+        <nav>
+          <a href="#projets">Projets</a>
+          <a href="#parcours">Parcours</a>
+          <a href="#en-dehors">En dehors</a>
+          <a href="#contact">Contact</a>
+        </nav>
+      </div>
+    </div>
   </header>
 
-  <main>
+  <main class="contenu">
 
-    <!-- ===== Projets : une <article> par projet ===== -->
+    <!-- ===== 01 Projets : une <article> par projet ===== -->
     <section id="projets">
+      <p class="numero">01</p>
       <h2>Projets</h2>
+      <div class="projets">
 
-      <!-- Projet 1 : le routeur -->
-      <article class="projet">
-        <img src="images/hent-avel-carte.png" width="811" height="761"
-             alt="Carte de la route calculée de Brest au Fastnet, avec les isochrones toutes les 6 heures sur le champ de vent">
-        <div class="texte">
-          <p class="cadre">Projet personnel · depuis décembre 2026</p>
-          <h3>Hent Avel, routeur de course au large</h3>
-          <p>
-            On choisit un départ et une arrivée, et Hent Avel calcule la route la plus rapide à la voile
-            avec la dernière prévision de vent. J'ai écrit l'algorithme des isochrones pas à pas en Python :
-            polaire du bateau, pénalité de virement, vent GFS interpolé dans l'espace et le temps, côtes à éviter.
-          </p>
-          <ul class="points-cles">
-            <li>Brest → Fastnet en 40,9 h avec le vent réel du 28/12/2026</li>
-            <li>Vent et vagues GFS mis à jour automatiquement, partout dans le monde</li>
-            <li>488 polaires de bateaux au choix, ou une polaire importée</li>
-          </ul>
-          <p class="outils">Python · NumPy · xarray · Shapely · Pyodide · Leaflet · GitHub Actions</p>
-          <a class="bouton" href="hent-avel/">Essayer le routeur</a>
-        </div>
-      </article>
+        <!-- Projet phare : le routeur -->
+        <article class="projet phare">
+          <img src="images/hent-avel-carte.png" width="811" height="761"
+               alt="Carte de la route calculée de Brest au Fastnet, avec les isochrones toutes les 6 heures sur le champ de vent">
+          <div class="texte">
+            <p class="cadre">Projet personnel · depuis décembre 2026</p>
+            <h3>Hent Avel, routeur de course au large</h3>
+            <p>
+              On choisit un départ et une arrivée, et Hent Avel calcule la route la plus rapide à la voile
+              avec la dernière prévision de vent. J'ai écrit l'algorithme des isochrones pas à pas en Python :
+              polaire du bateau, pénalité de virement, vent GFS interpolé dans l'espace et le temps, côtes à éviter.
+            </p>
+            <ul class="points-cles">
+              <li>Brest → Fastnet en 40,9 h avec le vent réel du 28/12/2026</li>
+              <li>Vent et vagues mis à jour automatiquement, partout dans le monde</li>
+              <li>488 polaires de bateaux au choix, ou une polaire importée</li>
+            </ul>
+            <ul class="outils"><li>Python</li><li>NumPy</li><li>xarray</li><li>Shapely</li><li>Pyodide</li><li>Leaflet</li><li>GitHub Actions</li></ul>
+            <a class="bouton" href="hent-avel/">Essayer le routeur</a>
+          </div>
+        </article>
 
-      <!-- Projet 2 : The Hood -->
-      <article class="projet sans-image">
-        <div class="texte">
-          <p class="cadre">Projet de groupe (7 étudiants) · Architecture navale, SeaTech · nov.–déc. 2026</p>
+        <!-- Projet : The Hood -->
+        <article class="projet">
+          <p class="cadre">Architecture navale · SeaTech 2e année · 7 étudiants · 2026</p>
           <h3>The Hood, tenue à la mer d'un croiseur de bataille</h3>
           <p>
-            Étude du HMS Hood : état de mer de l'Atlantique Nord, masse et centre de gravité à partir
-            du devis de poids, stabilité, puis réponse du navire à la houle (pilonnement, roulis, tangage).
-            Ma part : construire en Python l'état de mer JONSWAP et contribuer à l'analyse spectrale à partir des RAO.
+            Stabilité et mouvements du HMS Hood dans la houle de l'Atlantique Nord : masse et centre de gravité,
+            GM de 1,76 m, période de roulis de 14,6 s, puis pilonnement, roulis et tangage à partir des RAO.
           </p>
-          <ul class="points-cles">
-            <li>Déplacement estimé à 41 000 t, à 0,5 % de la valeur attendue</li>
-            <li>GM de 1,76 m et période de roulis de 14,6 s</li>
-            <li>Réponses significatives et amplitudes maximales sur 3 h, pour quatre incidences de houle</li>
-          </ul>
-          <p class="outils">Python (NumPy, SciPy) · LaTeX · JONSWAP · RAO · Stabilité</p>
-          <a class="bouton" href="documents/rapport-the-hood.pdf">Lire le rapport (PDF, en anglais)</a>
-        </div>
-      </article>
+          <p><strong>Ma part :</strong> l'état de mer JONSWAP en Python et l'analyse spectrale des réponses.</p>
+          <ul class="outils"><li>Python</li><li>SciPy</li><li>LaTeX</li><li>JONSWAP</li><li>RAO</li></ul>
+          <a class="bouton discret" href="documents/rapport-the-hood.pdf">Lire le rapport (PDF, anglais)</a>
+        </article>
 
-      <!-- Projet 3 : détection de navires -->
-      <article class="projet sans-image">
-        <div class="texte">
-          <p class="cadre">Projet avec CS Group · juin 2026</p>
-          <h3>Détection et classification de navires par IA</h3>
+        <!-- Projet : CS Group -->
+        <article class="projet">
+          <p class="cadre">Projet CS Group · SeaTech 1re année · 11 étudiants · 2026</p>
+          <h3>Vérifier les données AIS par l'image</h3>
           <p>
-            Entraînement d'un modèle YOLOv8 pour repérer et reconnaître des navires sur des images maritimes,
-            avec un script Python qui prépare les données, entraîne le modèle et automatise la prédiction du type de navire.
+            Un navire peut falsifier ou couper son AIS. L'idée : photographier les navires depuis la côte
+            et comparer ce qu'on voit (type, taille, position, cap) avec ce qu'ils déclarent.
+            Testé à Toulon : cap à 2 % près, taille à 14 % près.
           </p>
-          <p class="outils">Python · YOLOv8 · Vision par ordinateur</p>
-        </div>
-      </article>
-    </section>
+          <p><strong>Ma part :</strong> le modèle YOLOv8 qui détecte et classe les navires (900 images annotées, 9 classes, score F1 de 0,81).</p>
+          <ul class="outils"><li>Python</li><li>YOLOv8</li><li>CVAT</li><li>PostgreSQL</li></ul>
+        </article>
 
-    <!-- ===== Expériences : une <li> par expérience, la plus récente en haut ===== -->
-    <section id="experiences">
-      <h2>Expériences</h2>
-      <ul class="frise">
-        <li>
-          <p class="date">avril – juillet 2027 · à venir</p>
-          <h3>Stage de recherche, Victoria University of Wellington (Nouvelle-Zélande)</h3>
-          <p>Modélisation de l'interaction houle-structure d'une bouée houlomotrice : équations de Boussinesq, éléments finis, Python.</p>
-        </li>
-        <li>
-          <p class="date">juin – juillet 2026</p>
-          <h3>Job d'été, Bord à Bord</h3>
-          <p>Chez un constructeur de bateaux en aluminium et de voiliers : installation des instruments de navigation avec les techniciens électromécaniciens, et essais en mer avant livraison.</p>
-        </li>
-        <li>
-          <p class="date">2022 – 2026</p>
-          <h3>Moniteur de voile, centre nautique de Carantec</h3>
-          <p>Encadrement de stages en Optimist, Catsy, Topaz 12, T1 et RS Cat 16, pour enfants et adultes. Diplômé du CQP Initiateur Voile.</p>
-        </li>
-      </ul>
-    </section>
-
-    <!-- ===== Formation ===== -->
-    <section id="formation">
-      <h2>Formation</h2>
-      <ul class="frise">
-        <li>
-          <p class="date">2025 – 2028</p>
-          <h3>SeaTech, école d'ingénieurs de l'Université de Toulon</h3>
-          <p>Diplôme d'ingénieur, parcours mécanique des fluides numérique : méthodes numériques, éléments finis, mécanique des fluides et des solides, hydrodynamique. Options : architecture navale, houle, Rhino 3D.</p>
-        </li>
-        <li>
-          <p class="date">2023 – 2025</p>
-          <h3>Classe préparatoire aux grandes écoles, lycée Kerichen (Brest)</h3>
-        </li>
-        <li>
-          <p class="date">2021 – 2023</p>
-          <h3>Baccalauréat avec mention, lycée Tristan Corbière (Morlaix)</h3>
-          <p>Spécialités mathématiques et physique-chimie, section européenne, option mathématiques expertes.</p>
-        </li>
-      </ul>
-
-      <div class="colonnes">
-        <div>
-          <h3>Logiciels</h3>
-          <p>OpenFOAM, Abaqus, 3DEXPERIENCE, Rhino 3D, Simulink, Granta, LaTeX</p>
-        </div>
-        <div>
-          <h3>Programmation</h3>
-          <p>Python, Fortran 90, MATLAB, C</p>
-        </div>
-        <div>
-          <h3>Langues</h3>
-          <p>Français, anglais, espagnol</p>
-        </div>
       </div>
     </section>
 
-    <!-- ===== En dehors : ce qui te ressemble hors des études ===== -->
+    <!-- ===== 02 Parcours : expériences et formation, le plus récent en haut ===== -->
+    <section id="parcours">
+      <p class="numero">02</p>
+      <h2>Parcours</h2>
+      <div class="deux-colonnes">
+        <div>
+          <h3 class="sous-titre" style="margin-top:0">Expériences</h3>
+          <ul class="frise" style="margin-top:16px">
+            <li>
+              <p class="date">avr. – juil. 2027 · à venir</p>
+              <h3>Stage de recherche, Victoria University of Wellington</h3>
+              <p>Nouvelle-Zélande. Interaction houle-structure d'une bouée houlomotrice : équations de Boussinesq, éléments finis, Python.</p>
+            </li>
+            <li>
+              <p class="date">juin – juil. 2026</p>
+              <h3>Stage ouvrier, Bord à Bord</h3>
+              <p>Constructeur de bateaux en aluminium et de voiliers : installation de l'électronique de navigation et essais en mer avant livraison.</p>
+            </li>
+            <li>
+              <p class="date">2022 – 2026</p>
+              <h3>Moniteur de voile, centre nautique de Carantec</h3>
+              <p>Stages en Optimist, Catsy, Topaz 12, T1 et RS Cat 16, pour enfants et adultes. CQP Initiateur Voile.</p>
+            </li>
+          </ul>
+        </div>
+        <div>
+          <h3 class="sous-titre" style="margin-top:0">Formation</h3>
+          <ul class="frise" style="margin-top:16px">
+            <li>
+              <p class="date">2025 – 2028</p>
+              <h3>SeaTech, Université de Toulon</h3>
+              <p>Diplôme d'ingénieur, mécanique des fluides numérique : méthodes numériques, éléments finis, hydrodynamique. Options architecture navale et houle.</p>
+            </li>
+            <li>
+              <p class="date">2023 – 2025</p>
+              <h3>Classe préparatoire, lycée Kerichen, Brest</h3>
+            </li>
+            <li>
+              <p class="date">2023</p>
+              <h3>Baccalauréat avec mention, lycée Tristan Corbière, Morlaix</h3>
+              <p>Maths, physique-chimie, section européenne.</p>
+            </li>
+          </ul>
+        </div>
+      </div>
+
+      <div class="competences">
+        <div><h3>Logiciels</h3><p>OpenFOAM, Abaqus, 3DEXPERIENCE, Simulink, Granta, LaTeX</p></div>
+        <div><h3>Programmation</h3><p>Python, Fortran 90, MATLAB, C</p></div>
+        <div><h3>Langues</h3><p>Français, anglais, espagnol</p></div>
+      </div>
+    </section>
+
+    <!-- ===== 03 En dehors : la voile en grand, le reste en étiquettes ===== -->
     <section id="en-dehors">
+      <p class="numero">03</p>
       <h2>En dehors</h2>
-      <div class="colonnes">
+
+      <div class="voile">
+        <!-- Petit voilier dessiné en SVG -->
+        <svg viewBox="0 0 80 80" aria-hidden="true">
+          <path d="M40 8 L40 56 L14 56 Z" fill="#fff"/>
+          <path d="M44 16 Q62 36 60 56 L44 56 Z" fill="#c2255c"/>
+          <path d="M10 60 L70 60 L62 70 L18 70 Z" fill="#9fb4c6"/>
+        </svg>
         <div>
-          <h3>Voile</h3>
-          <p>Je navigue depuis l'enfance, de l'Optimist au catamaran (Topaz 12, T1, RS Cat 16, SL 5.2). Membre du SeaTech Sailing Team, j'ai couru la RCM (Centrale Marseille) en 2026 sur un Grand Surprise.</p>
-        </div>
-        <div>
-          <h3>Football</h3>
-          <p>Joueur depuis l'âge de 6 ans, responsable football du bureau des sports de SeaTech et arbitre bénévole à l'US Taulé. Le foot m'a appris l'esprit d'équipe et à soutenir mes coéquipiers.</p>
-        </div>
-        <div>
-          <h3>Voyages</h3>
-          <p>Découvrir d'autres cultures, rencontrer les gens du coin et pratiquer mon anglais.</p>
+          <h3>La voile, depuis toujours</h3>
+          <p>De l'Optimist au catamaran, et en régate : RCM 2026 sur Grand Surprise avec le SeaTech Sailing Team.</p>
         </div>
       </div>
+
+      <h3 class="sous-titre">Bénévolat</h3>
+      <ul class="etiquettes">
+        <li>Responsable football au bureau des sports de SeaTech</li>
+        <li>Membre du SeaTech Sailing Team</li>
+      </ul>
+
+      <h3 class="sous-titre">Et aussi</h3>
+      <ul class="etiquettes">
+        <li>Football</li>
+        <li>Voyages</li>
+      </ul>
     </section>
 
   </main>
 
+  <!-- ===== 04 Contact ===== -->
+  <section class="contact" id="contact">
+    <div class="contenu">
+      <p class="numero">04</p>
+      <h2>Contact</h2>
+      <ul class="liens">
+        <li><span>Mail</span><a href="mailto:youen.laurent@gmail.com">youen.laurent@gmail.com</a></li>
+        <li><span>Téléphone</span><a href="tel:+33769902902">+33 7 69 90 29 02</a></li>
+        <li><span>GitHub</span><a href="https://github.com/youenlaurent-maker">youenlaurent-maker</a></li>
+      </ul>
+    </div>
+  </section>
   <footer>
-    <hr>
-    <p>© 2027 Youen Laurent · <a href="https://github.com/youenlaurent-maker">GitHub</a> · Site hébergé sur GitHub Pages</p>
+    <div class="contenu">© 2027 Youen Laurent · Site hébergé sur GitHub Pages</div>
   </footer>
 
 </body>
