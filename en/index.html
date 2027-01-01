@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&display=swap">
-  <link rel="stylesheet" href="../style.css?v=4">
+  <link rel="stylesheet" href="../style.css?v=5">
 </head>
 <body>
 
@@ -90,7 +90,8 @@
           <a class="bouton discret" href="../documents/rapport-cs-group-ais.pdf">Read the report (PDF, in French)</a>
         </article>
 
-        <article class="projet petit">
+        <article class="projet petit avec-photo">
+          <div class="texte">
           <p class="cadre">TIPE research project · preparatory classes · 2025</p>
           <h3>Friction in billiards</h3>
           <p>
@@ -100,6 +101,11 @@
           </p>
           <ul class="outils"><li>Python</li><li>Video tracking</li><li>Monte Carlo</li></ul>
           <a class="bouton discret" href="../documents/tipe-frottements-billard.pdf">See the slides (PDF, in French)</a>
+        </div>
+          <figure>
+            <img src="../images/tipe-percuteur.jpg" width="1200" height="1600" loading="lazy" alt="Youen next to the striker he built on the billiard table">
+            <figcaption>The striker I built to hit the ball the same way every time.</figcaption>
+          </figure>
         </article>
 
       </div>
@@ -167,6 +173,7 @@
       <h2>Beyond work</h2>
 
       <div class="voile">
+        <!-- Petit voilier dessiné en SVG -->
         <svg viewBox="0 0 80 80" aria-hidden="true">
           <path d="M40 8 L40 56 L14 56 Z" fill="#fff"/>
           <path d="M44 16 Q62 36 60 56 L44 56 Z" fill="#c2255c"/>
@@ -178,16 +185,31 @@
         </div>
       </div>
 
+      <!-- Galerie voile : une photo et une vidéo (muette, en boucle) -->
+      <div class="galerie">
+        <figure>
+          <img src="../images/rcm-equipage.jpg" width="1600" height="1065" loading="lazy" alt="The SeaTech Sailing Team crew waving from the Grand Surprise during the RCM 2026">
+          <figcaption>My crew at the RCM 2026</figcaption>
+        </figure>
+        <figure>
+          <video src="../videos/navigation-1.mp4" poster="../images/navigation-1.jpg" width="540" height="960"
+                 autoplay muted loop playsinline preload="metadata" aria-label="Video of a catamaran sail"></video>
+          <figcaption>One of my catamaran sails</figcaption>
+        </figure>
+      </div>
+
       <h3 class="sous-titre">Volunteering</h3>
-      <ul class="etiquettes">
-        <li>Football manager, SeaTech sports office</li>
-        <li>Member of the SeaTech Sailing Team</li>
-      </ul>
+      <div class="benevolat">
+        <figure class="carte-foot">
+          <img src="../images/foot-seatech-grenoble.jpg" width="1600" height="1200" loading="lazy" alt="The SeaTech football team posing in front of a goal after winning">
+          <figcaption><strong>Football manager, SeaTech sports office</strong><br>Our team won an inter-engineering-school tournament in Grenoble, against more than thirty teams.</figcaption>
+        </figure>
+        <ul class="etiquettes"><li>Member of the SeaTech Sailing Team</li></ul>
+      </div>
 
       <h3 class="sous-titre">Also</h3>
       <ul class="etiquettes">
-        <li>Football</li>
-        <li>Travelling</li>
+        <li>Music, concerts and festivals</li><li>Hiking and new landscapes</li><li>Travelling</li><li>Skiing</li><li>Boxing</li><li>Calisthenics</li><li>Handball</li><li>Badminton</li><li>Tennis</li><li>Table tennis</li><li>Athletics</li><li>Running</li>
       </ul>
     </section>
 
