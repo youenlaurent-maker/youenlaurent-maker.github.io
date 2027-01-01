@@ -1,17 +1,17 @@
 """Hent Avel : le routeur, version site web.
 
-C'est la méthode de `router_cotes` (notebook de l'étape 3), avec deux différences :
+C'est la méthode de `router_cotes` (notebook de l'étape 3), avec trois différences :
   - le code utilise des tableaux numpy : chaque ligne traite toute la flotte d'un coup,
     au lieu d'une boucle bateau par bateau. C'est beaucoup plus rapide ;
   - le tri (`elaguer`) garde un bateau par petite case de mer, et non plus par secteur
     autour du départ. Avec les secteurs, une route qui contourne la Bretagne
-    (La Rochelle -> Cherbourg) n'arrivait jamais.
+    (La Rochelle -> Cherbourg) n'arrivait jamais ;
+  - les distances et les caps sont calculés sur une sphère, pour traverser les océans.
 
 Ce fichier sert à deux endroits :
   - dans le navigateur du visiteur (calcul.js le charge avec Pyodide) ;
   - sur GitHub, par le robot qui prépare la route affichée à l'ouverture.
 """
-import base64
 import json
 
 import numpy as np
@@ -65,15 +65,32 @@ def manoeuvre(am, am_parent):
 
 
 def distance(lat1, lon1, lat2, lon2):
-    """Distance en milles (terre plate, suffisant à cette échelle)."""
-    c = np.cos(np.radians((lat1 + lat2) / 2))
-    return np.hypot((lat2 - lat1) * 60, (lon2 - lon1) * 60 * c)
+    """Distance en milles sur la sphère (formule de haversine), valable à l'échelle d'un océan."""
+    a, b = np.radians(lat1), np.radians(lat2)
+    h = np.sin((b - a) / 2) ** 2 + np.cos(a) * np.cos(b) * np.sin(np.radians(lon2 - lon1) / 2) ** 2
+    return 2 * 3440.065 * np.arcsin(np.sqrt(h))        # 3440 milles = rayon de la Terre
 
 
 def cap_vers(lat1, lon1, lat2, lon2):
-    """Cap en degrés pour aller en ligne droite du point 1 au point 2."""
-    c = np.cos(np.radians((lat1 + lat2) / 2))
-    return np.degrees(np.arctan2((lon2 - lon1) * c, lat2 - lat1)) % 360
+    """Cap de départ, en degrés, de la route la plus courte sur la sphère du point 1 au point 2."""
+    a, b, d = np.radians(lat1), np.radians(lat2), np.radians(lon2 - lon1)
+    return np.degrees(np.arctan2(np.sin(d) * np.cos(b),
+                                 np.cos(a) * np.sin(b) - np.sin(a) * np.cos(b) * np.cos(d))) % 360
+
+
+def zone_utile(lat1, lon1, lat2, lon2):
+    """Limites (nord, sud, ouest, est) à charger autour d'un trajet : la route directe, plus une marge.
+
+    La marge est large, car la meilleure route fait souvent un détour pour trouver le vent.
+    """
+    a, b = [np.array([np.cos(np.radians(la)) * np.cos(np.radians(lo)),
+                      np.cos(np.radians(la)) * np.sin(np.radians(lo)), np.sin(np.radians(la))])
+            for la, lo in ((lat1, lon1), (lat2, lon2))]
+    points = np.linspace(a, b, 50)                      # corde entre les deux points, ramenée à la surface
+    lats = np.degrees(np.arcsin(points[:, 2] / np.linalg.norm(points, axis=1)))
+    marge = float(np.clip(distance(lat1, lon1, lat2, lon2) / 60 * 0.2, 8, 15))
+    return (float(lats.max()) + marge, float(lats.min()) - marge,
+            min(lon1, lon2) - marge, max(lon1, lon2) + marge)
 
 
 # ----------------------------------------------------------------------
@@ -82,30 +99,29 @@ def cap_vers(lat1, lon1, lat2, lon2):
 class Vent:
     """Prévision de vent sur une grille régulière.
 
-    meta : dictionnaire lu dans vent.json : limites de la zone, pas, heures, et "uv", le vent
-           lui-même (entiers sur 2 octets en cm/s, écrits en base64 pour tenir dans du texte :
-           toutes les cartes de u, puis toutes les cartes de v)
+    meta   : limites nord et ouest, pas de la grille (degrés), nombre de lignes et de colonnes,
+             heures des cartes. Les longitudes peuvent dépasser 180 : 190 veut dire 170° ouest.
+    octets : le vent, en entiers sur 2 octets (dixièmes de m/s) : toutes les cartes de u, puis celles de v
     """
 
-    def __init__(self, meta: dict):
-        octets = base64.b64decode(meta["uv"])
-        self.nord, self.ouest = meta["nord"], meta["ouest"]
-        self.pas = meta["pas_grille"]
-        self.nt, self.ni, self.nj = meta["nb_cartes"], meta["nb_lat"], meta["nb_lon"]
+    def __init__(self, meta: dict, octets):
+        self.nord, self.ouest, self.pas = meta["nord"], meta["ouest"], meta["pas"]
+        self.ni, self.nj = meta["nb_lat"], meta["nb_lon"]
         self.sud = self.nord - (self.ni - 1) * self.pas
         self.est = self.ouest + (self.nj - 1) * self.pas
-        self.pas_temps = meta["pas_temps"]
-        self.t_max = (self.nt - 1) * self.pas_temps       # dernière heure connue
-        cartes = np.frombuffer(octets, dtype="<i2").reshape(2, self.nt, self.ni, self.nj) / 100
-        self.u, self.v = cartes[0], cartes[1]             # m/s
+        self.heures = np.array(meta["heures"], float)
+        self.t_max = float(self.heures[-1])               # dernière heure connue
+        cartes = np.frombuffer(octets, dtype="<i2").reshape(2, len(self.heures), self.ni, self.nj)
+        self.u, self.v = cartes.astype("f4") / 10         # m/s
 
     def dans_zone(self, lat, lon):
-        return (self.sud <= lat) & (lat < self.nord) & (self.ouest <= lon) & (lon < self.est)
+        return ((self.sud <= lat) & (lat < self.nord) & (np.abs(lat) < 80)
+                & (self.ouest <= lon) & (lon < self.est))
 
     def en(self, lat, lon, t):
         """(direction d'où vient le vent en degrés, force en nœuds) aux points donnés, à t heures."""
-        k = min(int(t // self.pas_temps), self.nt - 2)    # carte juste avant t
-        w = t / self.pas_temps - k                        # 0 = carte k, 1 = carte k+1
+        k = min(int(np.searchsorted(self.heures, t, side="right")) - 1, len(self.heures) - 2)   # carte juste avant t
+        w = (t - self.heures[k]) / (self.heures[k + 1] - self.heures[k])      # 0 = carte k, 1 = carte k+1
         y = (self.nord - np.asarray(lat, float)) / self.pas   # les lignes vont du nord au sud
         x = (np.asarray(lon, float) - self.ouest) / self.pas
         i = np.clip(np.floor(y).astype(int), 0, self.ni - 2)
@@ -113,9 +129,10 @@ class Vent:
         y, x = y - i, x - j
 
         def lire(c):
-            carte = (1 - w) * c[k] + w * c[k + 1]         # interpolation dans le temps
-            return ((1 - y) * (1 - x) * carte[i, j] + (1 - y) * x * carte[i, j + 1]
-                    + y * (1 - x) * carte[i + 1, j] + y * x * carte[i + 1, j + 1])
+            def coins(carte):                             # interpolation entre les 4 coins de la case
+                return ((1 - y) * (1 - x) * carte[i, j] + (1 - y) * x * carte[i, j + 1]
+                        + y * (1 - x) * carte[i + 1, j] + y * x * carte[i + 1, j + 1])
+            return (1 - w) * coins(c[k]) + w * coins(c[k + 1])     # puis entre les deux heures
 
         u, v = lire(self.u), lire(self.v)
         return (180 + np.degrees(np.arctan2(u, v))) % 360, np.hypot(u, v) * 1.943844
@@ -124,9 +141,18 @@ class Vent:
 # ----------------------------------------------------------------------
 # Les côtes
 # ----------------------------------------------------------------------
-def charger_cotes(texte: str):
-    """Lit cotes.geojson et prépare la forme pour des tests rapides."""
-    terre = shape(json.loads(texte))
+def charger_cotes(morceaux: list):
+    """Assemble des morceaux de terre et prépare la forme pour des tests rapides.
+
+    morceaux : liste de (texte GeoJSON, décalage en longitude : -360, 0 ou 360)
+    """
+    formes = []
+    for texte, decalage in morceaux:
+        forme = shape(json.loads(texte))
+        if decalage:
+            forme = shapely.transform(forme, lambda c: c + [decalage, 0])
+        formes.append(forme)
+    terre = formes[0] if len(formes) == 1 else shapely.union_all(formes)
     shapely.prepare(terre)
     return terre
 
@@ -142,26 +168,23 @@ def traverse_terre(cotes, lat1, lon1, lat2, lon2):
 # ----------------------------------------------------------------------
 # Le routeur
 # ----------------------------------------------------------------------
-CASE = 0.03      # taille d'une case du tri, en degrés de latitude (1,8 mille)
-
-
-def elaguer(lat0, lon0, lat1, lon1, lat2, lon2, visitees, cotes):
+def elaguer(lat0, lon0, lat1, lon1, lat2, lon2, visitees, taille, cotes):
     """Numéros des bateaux gardés : un seul par case de mer, et seulement dans les cases nouvelles.
 
     lat0, lon0 : départ de la course ; 1 = position avant le pas ; 2 = position après
     visitees   : cases déjà atteintes aux heures précédentes (tableau True / False, mis à jour ici).
                  Y revenir plus tard ne sert à rien : un autre bateau y était avant.
+    taille     : côté d'une case, en milles
     Dans une case, on garde le bateau le plus loin du départ. Tester la terre coûte cher :
     on ne teste que les gagnants, et si l'un d'eux la touche, on essaie le suivant de sa case.
     """
-    dn = (lat2 - lat0) * 60
-    de = (lon2 - lon0) * 60 * np.cos(np.radians(lat0))
-    dist = np.hypot(dn, de)
-    # Numéro de case. Le modulo ramène dans la grille, assez grande pour ne jamais se recouvrir.
-    n = len(visitees)
-    ligne = np.floor(dn / 60 / CASE).astype(int) % n
-    colonne = np.floor(de / 60 / CASE).astype(int) % n
-    case = ligne * n + colonne
+    dist = distance(lat0, lon0, lat2, lon2)
+    # Numéro de case. Le cosinus garde des cases de même largeur en milles à toutes les latitudes.
+    # Les numéros négatifs comptent depuis la fin du tableau, qui est assez grand pour ça.
+    ligne = np.floor((lat2 - lat0) * 60 / taille).astype(int)
+    lat_ligne = lat0 + (ligne + 0.5) * taille / 60
+    colonne = np.floor((lon2 - lon0) * 60 * np.cos(np.radians(lat_ligne)) / taille).astype(int)
+    case = ligne * visitees.shape[1] + colonne
     bouge = (lat1 != lat2) | (lon1 != lon2)
     ordre = np.flatnonzero(bouge & ~visitees[ligne, colonne])
     ordre = ordre[np.lexsort((-dist[ordre], case[ordre]))]   # par case, puis du plus loin au plus près
@@ -184,11 +207,11 @@ def elaguer(lat0, lon0, lat1, lon1, lat2, lon2, visitees, cotes):
 
 
 def router(lat_dep, lon_dep, lat_arr, lon_arr, vent, cotes=None, t_dep=0.0, dt=1.0,
-           penalite=1 / 6, progression=None):
+           taille=1.8, penalite=1 / 6, progression=None):
     """Route la plus rapide entre deux points.
 
     t_dep       : heure de départ, en heures depuis le début de la prévision
-    dt          : pas de temps, en heures
+    dt          : pas de temps, en heures ; taille : côté des cases du tri, en milles
     penalite    : temps perdu par virement ou empannage, en heures
     progression : fonction appelée à chaque pas avec le nombre d'heures déjà calculées
     Sortie      : (route_lat, route_lon, duree, isochrones), avec duree = None si l'arrivée
@@ -196,10 +219,9 @@ def router(lat_dep, lon_dep, lat_arr, lon_arr, vent, cotes=None, t_dep=0.0, dt=1
     """
     lat, lon, am = np.array([lat_dep]), np.array([lon_dep]), np.array([0])
     historique = [(lat, lon, None)]
-    # Tableau des cases déjà visitées : deux fois la taille de la zone, plus une marge
-    cote_max = max(vent.nord - vent.sud, vent.est - vent.ouest)
-    n_cases = int(2 * (cote_max + 2) / CASE)
-    visitees = np.zeros((n_cases, n_cases), bool)
+    # Tableau des cases déjà visitées, deux fois plus grand que la zone (départ au milieu)
+    visitees = np.zeros([int(2 * 60 * (cote + 1) / taille) for cote in
+                         (vent.nord - vent.sud, vent.est - vent.ouest)], bool)
     duree, gagnant = None, None
     n = 0
     while duree is None and t_dep + (n + 1) * dt <= vent.t_max + 1e-9:
@@ -218,11 +240,12 @@ def router(lat_dep, lon_dep, lat_arr, lon_arr, vent, cotes=None, t_dep=0.0, dt=1
         parents = np.repeat(actifs, len(CAPS))
 
         # --- 2. On ne garde que les meilleurs ---
-        g = elaguer(lat_dep, lon_dep, lat[parents], lon[parents], lat2, lon2, visitees, cotes)
-        if len(g) == 0:
-            break
-        lat, lon, am = lat2[g], lon2[g], am2.ravel()[g]
-        historique.append((lat, lon, parents[g]))
+        g = elaguer(lat_dep, lon_dep, lat[parents], lon[parents], lat2, lon2, visitees, taille, cotes)
+        if len(g):
+            lat, lon, am = lat2[g], lon2[g], am2.ravel()[g]
+            historique.append((lat, lon, parents[g]))
+        else:                                   # calme plat : toute la flotte attend le vent sur place
+            historique.append((lat, lon, np.arange(len(lat))))
         n += 1
         if progression is not None:
             progression(n * dt)
@@ -263,30 +286,36 @@ def router(lat_dep, lon_dep, lat_arr, lon_arr, vent, cotes=None, t_dep=0.0, dt=1
 def calculer(lat_dep, lon_dep, lat_arr, lon_arr, vent, cotes, t_dep, progression=None) -> dict:
     """Vérifie les points, lance le routage et renvoie un résultat prêt pour la page.
 
-    Sortie : {"erreur": message} ou {"duree": h, "distance": milles, "points": [...], "isochrones": [...]}
+    Sortie : {"erreur": message, "agrandir": True s'il vaut la peine d'essayer une zone plus grande,
+              "prevision_courte": True si une prévision plus longue pourrait suffire}
+             ou {"duree": h, "distance": milles, "points": [...], "isochrones": [...],
+                 "agrandir": True si la route passe près du bord de la zone chargée}
     """
     for nom, la, lo in [("départ", lat_dep, lon_dep), ("arrivée", lat_arr, lon_arr)]:
         if not vent.dans_zone(la, lo):
-            return {"erreur": f"Le point de {nom} est en dehors de la zone de prévision."}
+            return {"erreur": f"Le point de {nom} est trop près d'un pôle.", "agrandir": False}
         if shapely.intersects_xy(cotes, lo, la):
-            return {"erreur": f"Le point de {nom} est à terre. Déplace-le un peu vers le large."}
-    if not 0 <= t_dep < vent.t_max:
-        return {"erreur": "L'heure de départ est en dehors de la prévision."}
-    if distance(lat_dep, lon_dep, lat_arr, lon_arr) < 1:
-        return {"erreur": "Le départ et l'arrivée sont presque au même endroit."}
+            return {"erreur": f"Le point de {nom} est à terre. Déplace-le un peu vers le large.", "agrandir": False}
+    directe = float(distance(lat_dep, lon_dep, lat_arr, lon_arr))
+    if directe < 1:
+        return {"erreur": "Le départ et l'arrivée sont presque au même endroit.", "agrandir": False}
 
+    # Sur une longue route, des cases un peu plus grandes gardent un calcul rapide
+    taille = float(np.clip(directe / 900, 1.8, 3))
     r_lat, r_lon, duree, iso = router(lat_dep, lon_dep, lat_arr, lon_arr, vent, cotes, t_dep,
-                                      progression=progression)
+                                      taille=taille, progression=progression)
     if duree is None:
-        return {"erreur": "Pas d'arrivée possible avant la fin de la prévision. "
-                          "Essaie un départ plus tôt ou une route plus courte."}
+        # Si la flotte s'est arrêtée avant la fin de la prévision, c'est qu'elle manquait de place
+        return {"erreur": "Pas d'arrivée possible avant la fin de la prévision (16 jours). "
+                          "Essaie un départ plus tôt ou une route plus courte.",
+                "agrandir": t_dep + len(iso) < vent.t_max, "prevision_courte": True}
 
     # Pour chaque point de la route : heure, vent, et cap / vitesse jusqu'au point suivant
     points, total = [], 0.0
     heures = [float(k) for k in range(len(r_lat) - 1)] + [duree]
     for k, h in enumerate(heures):
         dir_vent, force = vent.en(r_lat[k], r_lon[k], min(t_dep + h, vent.t_max))
-        p = {"h": round(h, 3), "lat": round(r_lat[k], 5), "lon": round(r_lon[k], 5),
+        p = {"h": round(h, 3), "lat": round(r_lat[k], 4), "lon": round(r_lon[k], 4),
              "vent_dir": round(float(dir_vent)) % 360, "vent_force": round(float(force), 1)}
         if k < len(heures) - 1:
             d = float(distance(r_lat[k], r_lon[k], r_lat[k + 1], r_lon[k + 1]))
@@ -294,10 +323,14 @@ def calculer(lat_dep, lon_dep, lat_arr, lon_arr, vent, cotes, t_dep, progression
             p["vitesse"] = round(d / (heures[k + 1] - h), 1) if heures[k + 1] > h else 0
             p["cap"] = round(float(cap_vers(r_lat[k], r_lon[k], r_lat[k + 1], r_lon[k + 1]))) % 360
         points.append(p)
-    # Isochrones toutes les 6 h, réduites à 500 points au plus pour un dessin fluide
+
+    # Isochrones : toutes les 6, 12 ou 24 h selon la durée, et 400 points au plus chacune
+    ecart = 6 if duree < 96 else 12 if duree < 192 else 24
     isochrones = []
-    for la, lo in iso[6::6]:
-        saut = len(la) // 500 + 1
+    for la, lo in iso[ecart::ecart]:
+        saut = len(la) // 400 + 1
         isochrones.append([[round(float(a), 3), round(float(b), 3)] for a, b in zip(la[::saut], lo[::saut])])
-    return {"duree": round(duree, 3), "distance": round(total, 1), "t_dep": t_dep,
-            "points": points, "isochrones": isochrones}
+    bord = (max(r_lat) > vent.nord - 1 or min(r_lat) < vent.sud + 1
+            or max(r_lon) > vent.est - 1 or min(r_lon) < vent.ouest + 1)
+    return {"duree": round(duree, 3), "distance": round(total, 1), "t_dep": t_dep, "ecart": ecart,
+            "points": points, "isochrones": isochrones, "agrandir": bool(bord)}

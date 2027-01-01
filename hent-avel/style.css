@@ -76,3 +76,6 @@ main { position: relative; display: flex; flex-direction: column; min-width: 0; 
   #temps dl { width: 100%; }
   .legende { font-size: 12px; line-height: 1.4; }
 }
+
+#fiabilite { margin-top: 12px; }
+#fiabilite:empty { display: none; }

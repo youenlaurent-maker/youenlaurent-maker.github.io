@@ -1,8 +1,8 @@
 // Hent Avel : la page. Elle affiche la carte, le vent et la route.
 // Le calcul lui-même est dans routeur_web.py, lancé par calcul.js.
 
-// Les données préparées par le robot, dans la branche « donnees » du dépôt
-const DONNEES = "https://raw.githubusercontent.com/youenlaurent-maker/youenlaurent/donnees/";
+import { lireInfos, lireExemple, chargerBloc, modulo } from "./donnees.js?v=2";
+
 const HEURE = 3600 * 1000;                      // une heure, en millisecondes
 
 // Force du vent : [limite haute en nœuds, couleur, texte de la légende]
@@ -18,14 +18,15 @@ const nombre = (x, n = 0) => x.toLocaleString("fr-FR", { minimumFractionDigits: 
 const dateTexte = (ms) => new Date(ms).toLocaleString("fr-FR",
   { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
 
-let vent = null;          // la prévision : { run (ms), u, v, nord, ouest, ... }
+let infos = null;         // la prévision : date (run, en ms) et description des fichiers
+const blocs = {};         // vent disponible pour les flèches : europe, apercu (monde), trajet
 let route = null;         // la route affichée : { debut (ms), duree, points, ... }
 let worker = null;        // le calcul, démarré seulement quand on en a besoin
 let aPlacer = [];         // marqueurs qui attendent un clic sur la carte
 let animation = null;
 
 // ---------------------------------------------------------------- La carte
-const carte = L.map("carte", { minZoom: 4 }).fitBounds([[47.6, -11], [52, -4]]);
+const carte = L.map("carte", { minZoom: 2 }).fitBounds([[47.6, -11], [52, -4]]);
 L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
   maxZoom: 19,
   attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
@@ -54,13 +55,13 @@ legende.addTo(carte);
 
 // ---------------------------------------------------------------- Les points et la date
 function coordonnees(marque) {
-  const { lat, lng } = marque.getLatLng();
+  const { lat, lng } = marque.getLatLng().wrap();
   return [lat, lng];
 }
 
 function ecrirePoints() {
   for (const [marque, id] of [[depart, "texte-depart"], [arrivee, "texte-arrivee"]]) {
-    const [lat, lon] = coordonnees(marque);
+    const [lat, lon] = coordonnees(marque);          // longitude ramenée entre -180 et 180
     $(id).textContent = `${nombre(Math.abs(lat), 2)}° ${lat < 0 ? "S" : "N"}, ${nombre(Math.abs(lon), 2)}° ${lon < 0 ? "O" : "E"}`;
   }
 }
@@ -108,35 +109,47 @@ function pourChamp(ms) {
 const dateChoisie = () => new Date($("date").value).getTime();
 
 // ---------------------------------------------------------------- Le vent
-async function chargerVent() {
-  const reponse = await fetch(DONNEES + "vent.json");
-  if (!reponse.ok) throw new Error("vent.json : " + reponse.status);
-  const texte = await reponse.text();
-  const meta = JSON.parse(texte);
-  const octets = Uint8Array.from(atob(meta.uv), (c) => c.charCodeAt(0));
-  const uv = new Int16Array(octets.buffer);
-  vent = { ...meta, texte, run: Date.parse(meta.run), u: uv.subarray(0, uv.length / 2), v: uv.subarray(uv.length / 2) };
-  vent.fin = vent.run + (vent.nb_cartes - 1) * vent.pas_temps * HEURE;
+// Quel vent dessiner ? Le plus précis qui couvre le centre de la carte, sauf vu de loin.
+function choisirBloc() {
+  const centre = carte.getCenter();
+  const couvre = (b) => b && centre.lat < b.nord && centre.lat > b.nord - b.nb_lat * b.pas
+    && modulo(centre.lng - b.ouest, 360) < b.nb_lon * b.pas;
+  if (carte.getZoom() >= 4 && couvre(blocs.trajet)) return blocs.trajet;
+  if (carte.getZoom() >= 5 && couvre(blocs.europe)) return blocs.europe;
+  return blocs.apercu;
 }
 
-// Flèches de vent, une par degré, à l'instant donné
+// Flèches de vent à l'instant donné, seulement dans la partie visible de la carte
+let instantVent = null;
 function montrerVent(instant = dateChoisie()) {
+  instantVent = instant;
   coucheVent.clearLayers();
-  if (!vent || !(instant >= vent.run && instant <= vent.fin)) return;
-  const t = (instant - vent.run) / HEURE / vent.pas_temps;
-  const k = Math.min(Math.floor(t), vent.nb_cartes - 2);
-  const w = t - k;
-  const saut = Math.round(1 / vent.pas_grille);
-  for (let i = 0; i < vent.nb_lat; i += saut) {
-    for (let j = 0; j < vent.nb_lon; j += saut) {
-      const a = (k * vent.nb_lat + i) * vent.nb_lon + j;
-      const b = a + vent.nb_lat * vent.nb_lon;                       // même endroit, carte suivante
-      const u = ((1 - w) * vent.u[a] + w * vent.u[b]) / 100;
-      const v = ((1 - w) * vent.v[a] + w * vent.v[b]) / 100;
+  const bloc = infos && choisirBloc();
+  if (!bloc) return;
+  const t = (instant - infos.run) / HEURE;
+  const h = bloc.heures;
+  if (!(t >= 0 && t <= h.at(-1))) return;
+  const k = Math.min(h.findLastIndex((x) => x <= t), h.length - 2);
+  const w = (t - h[k]) / (h[k + 1] - h[k]);
+  const taille = bloc.nb_lat * bloc.nb_lon;                          // points par carte
+  const v0 = h.length * taille;                                      // où commencent les cartes de v
+  const degres = [20, 10, 5, 2.5, 1, 0.5, 0.25][Math.min(Math.max(carte.getZoom() - 2, 0), 6)];   // écart entre flèches
+  const saut = Math.max(1, Math.round(degres / bloc.pas));
+  const visible = carte.getBounds();
+  for (let i = 0; i < bloc.nb_lat; i += saut) {
+    const lat = bloc.nord - i * bloc.pas;
+    if (lat > visible.getNorth() || lat < visible.getSouth() || lat > 85) continue;
+    for (let j = 0; j < bloc.nb_lon; j += saut) {
+      // La carte peut montrer la Terre plusieurs fois côte à côte : on prend la copie la plus à l'ouest visible
+      const lon = visible.getWest() + modulo(bloc.ouest + j * bloc.pas - visible.getWest(), 360);
+      if (lon > visible.getEast()) continue;
+      const a = k * taille + i * bloc.nb_lon + j;
+      const u = ((1 - w) * bloc.uv[a] + w * bloc.uv[a + taille]) / 10;
+      const v = ((1 - w) * bloc.uv[v0 + a] + w * bloc.uv[v0 + a + taille]) / 10;
       const force = Math.hypot(u, v) * 1.943844;
       const couleur = FORCES.find(([limite]) => force < limite)[1];
       const angle = Math.atan2(u, v) * 180 / Math.PI;                // direction où VA l'air
-      L.marker([vent.nord - i * vent.pas_grille, vent.ouest + j * vent.pas_grille], {
+      L.marker([lat, lon], {
         interactive: false, keyboard: false,
         icon: L.divIcon({
           className: "fleche", iconSize: [24, 24],
@@ -147,6 +160,7 @@ function montrerVent(instant = dateChoisie()) {
     }
   }
 }
+carte.on("moveend", () => montrerVent(instantVent ?? undefined));   // carte déplacée ou zoomée
 
 // ---------------------------------------------------------------- La route
 function effacerRoute() {
@@ -158,9 +172,15 @@ function effacerRoute() {
   carte.invalidateSize();
 }
 
-function montrerRoute(resultat, run) {
+function montrerRoute(resultat) {
   effacerRoute();
-  route = { ...resultat, debut: run + resultat.t_dep * HEURE };
+  route = { ...resultat, debut: infos.run + resultat.t_dep * HEURE };
+  // Si la carte montre une autre copie de la Terre, on dessine la route du côté où est le marqueur de départ
+  const tour = Math.round((depart.getLatLng().lng - route.points[0].lon) / 360) * 360;
+  for (const p of route.points) p.lon += tour;
+  for (const isochrone of route.isochrones) for (const p of isochrone) p[1] += tour;
+  const fin = route.points.at(-1);
+  arrivee.setLatLng([fin.lat, fin.lon]);
   for (const isochrone of route.isochrones) {
     for (const point of isochrone) {
       L.circleMarker(point, { renderer: rendu, radius: 1.3, stroke: false, fillColor: "#10263b", fillOpacity: 0.45, interactive: false })
@@ -180,9 +200,13 @@ function montrerRoute(resultat, run) {
   }).addTo(coucheRoute);
 
   const minutes = Math.round(route.duree * 60);
-  $("duree").textContent = `${Math.floor(minutes / 60)} h ${String(minutes % 60).padStart(2, "0")}`;
+  $("duree").textContent = route.duree < 72
+    ? `${Math.floor(minutes / 60)} h ${String(minutes % 60).padStart(2, "0")}`
+    : `${Math.floor(route.duree / 24)} j ${Math.floor(route.duree % 24)} h`;
   $("distance").textContent = `${nombre(route.distance)} milles`;
   $("heure-arrivee").textContent = dateTexte(route.debut + route.duree * HEURE);
+  $("fiabilite").textContent = route.t_dep + route.duree > 7 * 24
+    ? "Une partie de cette route dépasse 7 jours de prévision : au-delà, le vent annoncé est peu fiable." : "";
   $("resultat").hidden = false;
   $("temps").hidden = false;
   $("curseur").max = Math.ceil(route.duree * 4) / 4;
@@ -221,8 +245,9 @@ $("lecture").addEventListener("click", () => {
   if (Number(curseur.value) >= Number(curseur.max)) curseur.value = 0;
   $("lecture").textContent = "❚❚";
   $("lecture").setAttribute("aria-label", "Mettre en pause");
+  const pas = Math.max(0.25, Math.round(route.duree / 200 * 4) / 4);   // une vingtaine de secondes en tout
   animation = setInterval(() => {
-    curseur.value = Number(curseur.value) + 0.25;
+    curseur.value = Number(curseur.value) + pas;
     avancer();
     if (Number(curseur.value) >= Number(curseur.max)) arreterAnimation();
   }, 100);
@@ -231,15 +256,15 @@ $("lecture").addEventListener("click", () => {
 // ---------------------------------------------------------------- Le calcul
 // Python pèse une vingtaine de Mo : on ne le charge que si le visiteur s'en sert.
 function demarrerCalcul() {
-  if (worker || !vent) return;
-  worker = new Worker("calcul.js", { type: "module" });
-  worker.postMessage({ vent: vent.texte });
+  if (worker || !infos) return;
+  worker = new Worker("calcul.js?v=2", { type: "module" });
   worker.onmessage = ({ data }) => {
-    if (data.progression) return dire(`Calcul en cours : ${data.progression} h de navigation explorées…`);
+    if (data.message) return dire(data.message);
     occupe(false);
     if (data.resultat.erreur) return dire(data.resultat.erreur, true);
     dire("");
-    montrerRoute(data.resultat, vent.run);
+    blocs.trajet = data.bloc;
+    montrerRoute(data.resultat);
   };
   worker.onerror = () => {
     occupe(false);
@@ -257,8 +282,8 @@ function occupe(oui) {
 $("formulaire").addEventListener("submit", (evenement) => {
   evenement.preventDefault();
   const instant = dateChoisie();
-  if (!(instant >= vent.run && instant < vent.fin)) {
-    return dire(`Choisis une date avant le ${dateTexte(vent.fin)} : la prévision s'arrête là.`, true);
+  if (!(instant >= infos.run && instant < infos.fin)) {
+    return dire(`Choisis une date entre le ${dateTexte(infos.run)} et le ${dateTexte(infos.fin)}.`, true);
   }
   aPlacer = [];
   aider();
@@ -267,42 +292,43 @@ $("formulaire").addEventListener("submit", (evenement) => {
   demarrerCalcul();
   occupe(true);
   dire("Préparation du calcul… La première fois, cela peut prendre une vingtaine de secondes.");
-  worker.postMessage({ depart: coordonnees(depart), arrivee: coordonnees(arrivee), t_dep: (instant - vent.run) / HEURE });
+  const [lat1, lon1] = coordonnees(depart);
+  let [lat2, lon2] = coordonnees(arrivee);
+  lon2 += Math.round((lon1 - lon2) / 360) * 360;      // par le côté le plus court, quitte à passer les 180°
+  worker.postMessage({ infos, depart: [lat1, lon1], arrivee: [lat2, lon2], t_dep: (instant - infos.run) / HEURE });
 });
 
 // ---------------------------------------------------------------- Au démarrage
-(async () => {
-  occupe(true);
-  dire("Chargement du vent…");
-  try {
-    await chargerVent();
-  } catch (erreur) {
-    console.error(erreur);
-    return dire("La prévision de vent n'est pas disponible pour le moment. Réessaie dans quelques minutes.", true);
-  }
+occupe(true);
+dire("Chargement du vent…");
+try {
+  infos = await lireInfos();
+  infos.run = Date.parse(infos.run);
+  infos.fin = infos.run + infos.monde.heures.at(-1) * HEURE;
   occupe(false);
   dire("");
-  $("prevision").textContent = `Prévision du ${dateTexte(vent.run)}, valable jusqu'au ${dateTexte(vent.fin)}.`;
-  const prochaine = Math.ceil(Date.now() / HEURE) * HEURE;
-  $("date").min = pourChamp(vent.run);
-  $("date").max = pourChamp(vent.fin - HEURE);
-  $("date").value = pourChamp(Math.min(prochaine, vent.fin - HEURE));
-  if (Date.now() - vent.run > 24 * HEURE) dire("Attention : cette prévision a plus de 24 heures.", true);
+  $("prevision").textContent = `Prévision du ${dateTexte(infos.run)}, valable jusqu'au ${dateTexte(infos.fin)}.`;
+  $("date").min = pourChamp(infos.run);
+  $("date").max = pourChamp(infos.fin - HEURE);
+  $("date").value = pourChamp(Math.min(Math.ceil(Date.now() / HEURE) * HEURE, infos.fin - HEURE));
+  if (Date.now() - infos.run > 36 * HEURE) dire("Attention : cette prévision date de plus d'un jour et demi.", true);
+} catch (erreur) {
+  console.error(erreur);
+  dire("La prévision de vent n'est pas disponible pour le moment. Réessaie dans quelques minutes.", true);
+}
 
-  // Bords de la zone couverte
-  const sud = vent.nord - (vent.nb_lat - 1) * vent.pas_grille;
-  const est = vent.ouest + (vent.nb_lon - 1) * vent.pas_grille;
-  L.rectangle([[sud, vent.ouest], [vent.nord, est]], { color: "#10263b", weight: 1.5, dashArray: "6 6", fill: false, interactive: false }).addTo(carte);
-  montrerVent();
-
-  // Route Brest -> Fastnet déjà calculée par le robot
+if (infos) {
+  // Le vent pour les flèches, puis la route Brest -> Fastnet déjà calculée par le robot
+  for (const nom of ["europe", "apercu"]) {
+    chargerBloc(infos, nom).then((bloc) => { blocs[nom] = bloc; montrerVent(instantVent ?? undefined); }, console.error);
+  }
   try {
-    const exemple = await (await fetch(DONNEES + "route.json")).json();
+    const exemple = await lireExemple();
     if (!exemple.erreur && !aPlacer.length && !worker) {
-      montrerRoute(exemple, Date.parse(exemple.run));
+      montrerRoute(exemple);
       $("date").value = pourChamp(route.debut);
     }
   } catch (erreur) {
     console.error(erreur);      // tant pis : le visiteur peut quand même calculer sa route
   }
-})();
+}
