@@ -1,6 +1,6 @@
 // Choix du bateau : recherche dans la liste, fiche, et saisie de sa propre polaire.
 // Une polaire = { nom, twa: [angles], tws: [vents], v: [[vitesses à twa[0]], ...] }
-import { telecharger } from "./donnees.js?v=6";
+import { telecharger } from "./donnees.js?v=7";
 
 const $ = (id) => document.getElementById(id);
 const nombre = (x, n = 0) => x.toLocaleString("fr-FR", { minimumFractionDigits: n, maximumFractionDigits: n });
@@ -214,7 +214,7 @@ function retenir() {
 }
 
 async function charger() {
-  liste ??= (await (await telecharger(new URL("bateaux/bateaux.json?v=6", import.meta.url))).json())
+  liste ??= (await (await telecharger(new URL("bateaux/bateaux.json?v=7", import.meta.url))).json())
     .map((b) => ({ ...b, mots: mots(b.nom) }));
 }
 
