@@ -119,7 +119,8 @@ class Vent:
     meta   : limites nord et ouest, pas de la grille (degrés), nombre de lignes et de colonnes,
              heures des cartes. Les longitudes peuvent dépasser 180 : 190 veut dire 170° ouest.
     octets : entiers sur 2 octets : toutes les cartes de u, puis celles de v (dixièmes de m/s),
-             puis celles de la hauteur des vagues (dixièmes de mètre, 0 = pas de donnée)
+             puis celles de la hauteur des vagues (dixièmes de mètre, 0 = pas de donnée,
+             négatif = point à terre, hauteur prolongée depuis la mer pour le calcul près des côtes)
     """
 
     def __init__(self, meta: dict, octets):
@@ -131,6 +132,7 @@ class Vent:
         self.t_max = float(self.heures[-1])               # dernière heure connue
         cartes = np.frombuffer(octets, dtype="<i2").reshape(3, len(self.heures), self.ni, self.nj)
         self.u, self.v, self.h = cartes.astype("f4") / 10         # m/s, m/s, m
+        self.h = np.abs(self.h)
 
     def dans_zone(self, lat, lon):
         return ((self.sud <= lat) & (lat < self.nord) & (np.abs(lat) < 80)

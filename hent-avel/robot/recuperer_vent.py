@@ -22,6 +22,7 @@ from pathlib import Path
 
 import eccodes
 import numpy as np
+import shapely
 
 DOSSIER_SITE = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(DOSSIER_SITE))
@@ -33,7 +34,7 @@ HEURES_EUROPE = list(range(0, 169, 3))
 HEURES_MONDE = list(range(0, 385, 6))                        # GFS s'arrête à 384 h (16 jours)
 CARREAU = 30                                                 # côté d'un carreau, en degrés
 BREST, FASTNET = (48.3, -5.0), (51.4, -9.6)
-FORMAT = "b"          # à changer si le contenu des fichiers change : le navigateur garde les anciens en mémoire
+FORMAT = "c"          # à changer si le contenu des fichiers change : le navigateur garde les anciens en mémoire
 SOURCE = "https://noaa-gfs-bdp-pds.s3.amazonaws.com"         # copie publique de GFS
 
 
@@ -106,9 +107,23 @@ def boucher(vagues: np.ndarray, fois: int = 3) -> np.ndarray:
     return np.nan_to_num(vagues)
 
 
-def carte(run: datetime, h: int) -> np.ndarray:
+def points_a_terre() -> np.ndarray:
+    """True pour chaque point de la grille GFS situé à terre, d'après les côtes du site : tableau (721, 1440)."""
+    terre = np.zeros((721, 1440), bool)
+    n = CARREAU * 4                                            # points par côté de carreau
+    for ligne in range(5):                                     # de 90° N à 60° S
+        for colonne in range(12):
+            cotes = charger_cotes([((DOSSIER_SITE / "cotes" / f"{ligne}_{colonne}.json").read_text(), 0)])
+            ouest = CARREAU * colonne - (360 if colonne >= 6 else 0)
+            lon, lat = np.meshgrid(ouest + np.arange(n) / 4, 90 - CARREAU * ligne - np.arange(n) / 4)
+            terre[ligne * n:(ligne + 1) * n, colonne * n:(colonne + 1) * n] = shapely.intersects_xy(cotes, lon, lat)
+    return terre
+
+
+def carte(run: datetime, h: int, terre: np.ndarray) -> np.ndarray:
     """u et v à 10 m en dixièmes de m/s, puis hauteur des vagues en dixièmes de m : tableau (3, 721, 1440).
 
+    Une hauteur de vagues négative = point à terre. Elle sert au calcul près des côtes, mais la page ne l'affiche pas.
     Lignes de 90° N à 90° S, colonnes de 0 à 359,75° E, tous les 0,25°.
     """
     u, v = champs(adresse(run, h), {"UGRD": "10 m above ground", "VGRD": "10 m above ground"})
@@ -116,7 +131,8 @@ def carte(run: datetime, h: int) -> np.ndarray:
     vagues = np.where(vagues > 1000, np.nan, vagues)           # 9999 = pas de donnée (terre)
     if not np.isfinite([u, v]).all() or np.abs([u, v]).max() > 120 or not 1 < np.nanmax(vagues) < 40:
         raise SystemExit(f"Données incohérentes à {h} h : on garde les précédentes.")
-    return np.round(np.array([u, v, boucher(vagues)]) * 10).astype("<i2")
+    vagues = np.where(terre, -1, 1) * boucher(vagues)
+    return np.round(np.array([u, v, vagues]) * 10).astype("<i2")
 
 
 def ecrire(chemin: Path, bloc: np.ndarray) -> None:
@@ -138,8 +154,10 @@ def main(sortie: Path) -> None:
     lignes = np.arange((90 - EUROPE["nord"]) * 4, (90 - EUROPE["sud"]) * 4 + 1)
     colonnes = np.arange(EUROPE["ouest"] * 4, EUROPE["est"] * 4 + 1) % 1440
 
+    terre = points_a_terre()
+
     def preparer(h):                       # on ne garde en mémoire que ce qui sert
-        c = carte(run, h)
+        c = carte(run, h, terre)
         return (c[:, lignes][:, :, colonnes] if h in HEURES_EUROPE else None,
                 c[:, ::2, ::2] if h in HEURES_MONDE else None)
 
