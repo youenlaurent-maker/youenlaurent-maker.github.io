@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Hent Avel, crédits et licences</title>
+  <style>
+    body { max-width: 680px; margin: 0 auto; padding: 32px 20px 64px; color: #10263b; background: #f6f8f9; font: 16px/1.6 system-ui, "Segoe UI", sans-serif; }
+    h1 { line-height: 1.2; } h2 { margin-top: 32px; font-size: 20px; } a { color: #1f5f96; }
+  </style>
+</head>
+<body>
+  <p><a href="./">Retour à la carte</a></p>
+  <h1>Crédits et licences</h1>
+
+  <h2>Polaires des bateaux</h2>
+  <p>La liste de bateaux (<a href="bateaux/bateaux.json">bateaux.json</a>) vient du module de routage météo d'OpenCPN,
+    <a href="https://github.com/rgleason/weather_routing_pi">weather_routing_pi</a>. Les fichiers y ont été mis en forme par
+    Bill Freeman. Ils sont distribués sous <a href="bateaux/LICENCE-GPL-3.txt">licence GNU GPL version 3</a>, et cette liste
+    l'est aussi.</p>
+  <p>Modifications faites le 1<sup>er</sup> janvier 2027 : réunion en un seul fichier, noms des modèles complétés, doublons
+    retirés, ajout des dimensions et des photos. Pour chaque bateau, « source » donne le nom du fichier d'origine.</p>
+  <p>Le projet d'origine ne précise pas d'où vient chaque polaire. Si l'une d'elles t'appartient et ne devrait pas être ici,
+    signale-le sur <a href="https://github.com/youenlaurent-maker/youenlaurent-maker.github.io/issues">la page du projet</a> :
+    elle sera retirée.</p>
+
+  <h2>Photos et dimensions</h2>
+  <p>Les photos viennent de <a href="https://commons.wikimedia.org/">Wikimedia Commons</a>. L'auteur et la licence sont écrits
+    sous chaque photo. Les dimensions viennent de <a href="https://www.wikipedia.org/">Wikipédia</a>, avec un lien vers chaque article.</p>
+
+  <h2>Vent, côtes et carte</h2>
+  <p>Vent : modèle GFS de la <a href="https://registry.opendata.aws/noaa-gfs-bdp-pds/">NOAA</a>.
+    Côtes : <a href="https://www.naturalearthdata.com/">Natural Earth</a>.
+    Fond de carte : <a href="https://www.openstreetmap.org/copyright">contributeurs d'OpenStreetMap</a>.</p>
+
+  <h2>Outils</h2>
+  <p><a href="https://leafletjs.com/">Leaflet</a>, <a href="https://pyodide.org/">Pyodide</a>, NumPy et Shapely.</p>
+</body>
+</html>

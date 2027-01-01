@@ -1,28 +1,32 @@
 // Le calcul de la route, dans un « worker » : un programme qui tourne à côté de la page,
 // pour qu'elle ne se fige pas pendant ce temps. Il fait tourner routeur_web.py avec Pyodide.
 import { loadPyodide } from "https://cdn.jsdelivr.net/pyodide/v314.0.8/full/pyodide.mjs";
-import { telecharger, chargerBloc, chargerCarreaux, chargerCotes, carreauxDe } from "./donnees.js?v=2";
+import { telecharger, chargerBloc, chargerCarreaux, chargerCotes, carreauxDe } from "./donnees.js?v=3";
 
 const local = (nom) => new URL(nom, import.meta.url);
 const dire = (message) => postMessage({ message });
 
 // Chargement de Python, une seule fois
 const pret = (async () => {
-  const [py, routeur] = await Promise.all([loadPyodide(), telecharger(local("routeur_web.py?v=2")).then((r) => r.text())]);
+  const [py, routeur] = await Promise.all([loadPyodide(), telecharger(local("routeur_web.py?v=3")).then((r) => r.text())]);
   await py.loadPackage(["numpy", "shapely"]);
   py.FS.writeFile("routeur_web.py", routeur);
   py.runPython(`
 import sys, json
 sys.path.insert(0, ".")
-from routeur_web import Vent, charger_cotes, calculer, zone_utile
+from routeur_web import POLAIRE_DEFAUT, Polaire, Vent, charger_cotes, calculer, zone_utile
 
 def charger(meta, octets, morceaux):
     global vent, cotes
     vent = Vent(json.loads(meta), octets.to_bytes())
     cotes = charger_cotes(json.loads(morceaux))
 
+def choisir_polaire(texte, pourcentage):
+    global polaire
+    polaire = Polaire(json.loads(texte) or POLAIRE_DEFAUT, pourcentage)
+
 def lancer(lat1, lon1, lat2, lon2, t_dep, progression):
-    return json.dumps(calculer(lat1, lon1, lat2, lon2, vent, cotes, t_dep, progression))
+    return json.dumps(calculer(lat1, lon1, lat2, lon2, vent, polaire, cotes, t_dep, progression))
 
 def zone(*points):
     return json.dumps(zone_utile(*points))
@@ -44,8 +48,9 @@ async function chargerZone(py, nom, lireBloc, lireCotes) {
   charge = nom;
 }
 
-async function router({ infos, depart, arrivee, t_dep }) {
+async function router({ infos, depart, arrivee, t_dep, polaire, pourcentage }) {
   const py = await pret;
+  py.globals.get("choisir_polaire")(JSON.stringify(polaire), pourcentage);     // null = polaire par défaut
   const lancer = () => JSON.parse(py.globals.get("lancer")(...depart, ...arrivee, t_dep,
     (h) => { if (h % 6 === 0) dire(`Calcul en cours : ${h} h de navigation explorées…`); }));
 

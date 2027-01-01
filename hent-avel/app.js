@@ -1,7 +1,8 @@
 // Hent Avel : la page. Elle affiche la carte, le vent et la route.
 // Le calcul lui-même est dans routeur_web.py, lancé par calcul.js.
 
-import { lireInfos, lireExemple, chargerBloc, modulo } from "./donnees.js?v=2";
+import { lireInfos, lireExemple, chargerBloc, modulo } from "./donnees.js?v=3";
+import { bateau, parDefaut, preparerBateaux } from "./bateaux.js?v=3";
 
 const HEURE = 3600 * 1000;                      // une heure, en millisecondes
 
@@ -257,7 +258,7 @@ $("lecture").addEventListener("click", () => {
 // Python pèse une vingtaine de Mo : on ne le charge que si le visiteur s'en sert.
 function demarrerCalcul() {
   if (worker || !infos) return;
-  worker = new Worker("calcul.js?v=2", { type: "module" });
+  worker = new Worker("calcul.js?v=3", { type: "module" });
   worker.onmessage = ({ data }) => {
     if (data.message) return dire(data.message);
     occupe(false);
@@ -275,7 +276,7 @@ function demarrerCalcul() {
 
 // Pendant le calcul, on bloque les réglages pour que la route corresponde à ce qui est affiché
 function occupe(oui) {
-  for (const id of ["calculer", "placer", "date"]) $(id).disabled = oui;
+  for (const id of ["calculer", "placer", "date", "changer-bateau", "pourcentage"]) $(id).disabled = oui;
   for (const marque of [depart, arrivee]) marque.dragging[oui ? "disable" : "enable"]();
 }
 
@@ -295,12 +296,13 @@ $("formulaire").addEventListener("submit", (evenement) => {
   const [lat1, lon1] = coordonnees(depart);
   let [lat2, lon2] = coordonnees(arrivee);
   lon2 += Math.round((lon1 - lon2) / 360) * 360;      // par le côté le plus court, quitte à passer les 180°
-  worker.postMessage({ infos, depart: [lat1, lon1], arrivee: [lat2, lon2], t_dep: (instant - infos.run) / HEURE });
+  worker.postMessage({ infos, depart: [lat1, lon1], arrivee: [lat2, lon2], t_dep: (instant - infos.run) / HEURE, ...bateau() });
 });
 
 // ---------------------------------------------------------------- Au démarrage
 occupe(true);
 dire("Chargement du vent…");
+await preparerBateaux(() => { demarrerCalcul(); changement(); });
 try {
   infos = await lireInfos();
   infos.run = Date.parse(infos.run);
@@ -324,7 +326,7 @@ if (infos) {
   }
   try {
     const exemple = await lireExemple();
-    if (!exemple.erreur && !aPlacer.length && !worker) {
+    if (!exemple.erreur && !aPlacer.length && !worker && parDefaut()) {     // cette route est celle du bateau par défaut
       montrerRoute(exemple);
       $("date").value = pourChamp(route.debut);
     }

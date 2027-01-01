@@ -19,32 +19,49 @@ import shapely
 from shapely.geometry import shape
 
 # ----------------------------------------------------------------------
-# Polaire (inventée) : POLAIRE[i][k] = vitesse en nœuds, pour TWS[i] nœuds de vent à TWA[k] degrés
+# Polaires : v[i][k] = vitesse en nœuds à twa[i] degrés du vent, pour tws[k] nœuds de vent
 # ----------------------------------------------------------------------
-TWA = np.array([0, 30, 40, 60, 90, 120, 150, 180])
-TWS = np.array([0, 6, 12, 20, 30])
-POLAIRE = np.array([
-    [0, 0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
-    [0, 0, 3.8, 4.8, 5.2, 4.9, 3.9, 3.2],
-    [0, 0, 6.0, 7.2, 7.8, 7.6, 6.5, 5.5],
-    [0, 0, 6.8, 8.2, 9.0, 9.4, 8.6, 7.6],
-    [0, 0, 6.6, 8.0, 9.2, 10.0, 9.6, 8.8],
-])
+POLAIRE_DEFAUT = {                # la polaire inventée à l'étape 3
+    "twa": [0, 30, 40, 60, 90, 120, 150, 180],
+    "tws": [0, 6, 12, 20, 30],
+    "v": [[0, 0, 0, 0, 0], [0, 0, 0, 0, 0], [0, 3.8, 6.0, 6.8, 6.6], [0, 4.8, 7.2, 8.2, 8.0],
+          [0, 5.2, 7.8, 9.0, 9.2], [0, 4.9, 7.6, 9.4, 10.0], [0, 3.9, 6.5, 8.6, 9.6], [0, 3.2, 5.5, 7.6, 8.8]],
+}
+
+
+class Polaire:
+    """Vitesse du bateau selon l'angle et la force du vent.
+
+    Le tableau de départ est recalculé une fois pour toutes sur une grille fine (1° et 0,5 nœud),
+    ce qui permet ensuite de lire la vitesse de milliers de bateaux d'un coup.
+    Au-delà du vent le plus fort du tableau, on garde les vitesses de ce vent.
+    """
+
+    def __init__(self, donnees: dict, pourcentage: float = 100):
+        twa, tws = [0.0, *donnees["twa"]], [0.0, *donnees["tws"]]
+        v = np.zeros((len(twa), len(tws)))               # sans vent, ou face au vent : vitesse nulle
+        v[1:, 1:] = donnees["v"]
+        if twa[1] == 0:                                  # le tableau contient déjà 0° ou 0 nœud
+            twa, v = twa[1:], v[1:]
+        if tws[1] == 0:
+            tws, v = tws[1:], v[:, 1:]
+        angles = np.arange(181)
+        en_angle = np.array([np.interp(angles, twa, colonne) for colonne in v.T])        # (tws, 181)
+        forces = np.arange(0, 2 * tws[-1] + 1) / 2
+        self.table = np.array([np.interp(forces, tws, en_angle[:, a]) for a in angles]) * pourcentage / 100
+        self.max = float(self.table.max())
+
+    def vitesse(self, twa, force):
+        """Vitesse en nœuds pour un TWA entre 0 et 180° et une force de vent en nœuds."""
+        f = np.clip(force * 2, 0, self.table.shape[1] - 1)
+        i = np.clip(twa.astype(int), 0, 179)
+        k = np.clip(f.astype(int), 0, self.table.shape[1] - 2)
+        x, y, t = twa - i, f - k, self.table
+        return ((1 - x) * ((1 - y) * t[i, k] + y * t[i, k + 1])
+                + x * ((1 - y) * t[i + 1, k] + y * t[i + 1, k + 1]))
+
+
 CAPS = np.arange(0, 360, 10)      # caps essayés par chaque bateau, en degrés
-
-
-def vitesse_tws(twa, force):
-    """Vitesse du bateau (nœuds) pour un TWA entre 0 et 180° et une force de vent en nœuds."""
-    twa, force = np.broadcast_arrays(np.asarray(twa, float), np.asarray(force, float))
-    # Une ligne par force de vent de la polaire : vitesse à cet angle
-    lignes = np.array([np.interp(twa, TWA, ligne) for ligne in POLAIRE])
-    # Puis interpolation entre les deux forces qui encadrent le vent réel
-    f = np.clip(force, TWS[0], TWS[-1])
-    i = np.clip(np.searchsorted(TWS, f, side="right") - 1, 0, len(TWS) - 2)
-    w = (f - TWS[i]) / (TWS[i + 1] - TWS[i])
-    bas = np.take_along_axis(lignes, i[None], axis=0)[0]
-    haut = np.take_along_axis(lignes, (i + 1)[None], axis=0)[0]
-    return (1 - w) * bas + w * haut
 
 
 def calcul_twa(cap, dir_vent):
@@ -206,7 +223,7 @@ def elaguer(lat0, lon0, lat1, lon1, lat2, lon2, visitees, taille, cotes):
     return g
 
 
-def router(lat_dep, lon_dep, lat_arr, lon_arr, vent, cotes=None, t_dep=0.0, dt=1.0,
+def router(lat_dep, lon_dep, lat_arr, lon_arr, vent, polaire, cotes=None, t_dep=0.0, dt=1.0,
            taille=1.8, penalite=1 / 6, progression=None):
     """Route la plus rapide entre deux points.
 
@@ -233,7 +250,7 @@ def router(lat_dep, lon_dep, lat_arr, lon_arr, vent, cotes=None, t_dep=0.0, dt=1
         dir_vent, force = dir_vent[:, None], force[:, None]      # une ligne par bateau, une colonne par cap
         am2 = amure(CAPS, dir_vent)
         temps = np.where(manoeuvre(am2, am[actifs][:, None]), dt - penalite, dt)
-        d = vitesse_tws(calcul_twa(CAPS, dir_vent), force) * temps
+        d = polaire.vitesse(calcul_twa(CAPS, dir_vent), force) * temps
         la, lo = lat[actifs][:, None], lon[actifs][:, None]
         lat2 = (la + d / 60 * np.cos(np.radians(CAPS))).ravel()
         lon2 = (lo + d / (60 * np.cos(np.radians(la))) * np.sin(np.radians(CAPS))).ravel()
@@ -253,7 +270,7 @@ def router(lat_dep, lon_dep, lat_arr, lon_arr, vent, cotes=None, t_dep=0.0, dt=1
         # --- 3. L'un d'eux peut-il finir en ligne droite pendant le pas suivant ? ---
         dir_vent, force = vent.en(lat, lon, min(t_dep + n * dt, vent.t_max))
         cap = cap_vers(lat, lon, lat_arr, lon_arr)
-        v = vitesse_tws(calcul_twa(cap, dir_vent), force)
+        v = polaire.vitesse(calcul_twa(cap, dir_vent), force)
         with np.errstate(divide="ignore"):
             t_fin = np.where(v > 0, distance(lat, lon, lat_arr, lon_arr) / v, np.inf)
         t_fin = t_fin + np.where(manoeuvre(amure(cap, dir_vent), am), penalite, 0)
@@ -283,7 +300,7 @@ def router(lat_dep, lon_dep, lat_arr, lon_arr, vent, cotes=None, t_dep=0.0, dt=1
 # ----------------------------------------------------------------------
 # Ce que la page appelle
 # ----------------------------------------------------------------------
-def calculer(lat_dep, lon_dep, lat_arr, lon_arr, vent, cotes, t_dep, progression=None) -> dict:
+def calculer(lat_dep, lon_dep, lat_arr, lon_arr, vent, polaire, cotes, t_dep, progression=None) -> dict:
     """Vérifie les points, lance le routage et renvoie un résultat prêt pour la page.
 
     Sortie : {"erreur": message, "agrandir": True s'il vaut la peine d'essayer une zone plus grande,
@@ -301,8 +318,9 @@ def calculer(lat_dep, lon_dep, lat_arr, lon_arr, vent, cotes, t_dep, progression
         return {"erreur": "Le départ et l'arrivée sont presque au même endroit.", "agrandir": False}
 
     # Sur une longue route, des cases un peu plus grandes gardent un calcul rapide
-    taille = float(np.clip(directe / 900, 1.8, 3))
-    r_lat, r_lon, duree, iso = router(lat_dep, lon_dep, lat_arr, lon_arr, vent, cotes, t_dep,
+    # Un bateau très rapide couvre aussi plus de mer à chaque heure
+    taille = float(np.clip(directe / 900, 1.8, 3) * max(1, polaire.max / 15))
+    r_lat, r_lon, duree, iso = router(lat_dep, lon_dep, lat_arr, lon_arr, vent, polaire, cotes, t_dep,
                                       taille=taille, progression=progression)
     if duree is None:
         # Si la flotte s'est arrêtée avant la fin de la prévision, c'est qu'elle manquait de place
