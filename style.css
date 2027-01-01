@@ -128,12 +128,13 @@ figcaption { margin-top: 8px; font-size: 14px; color: var(--discret); }
 .mini-videos video { aspect-ratio: 9 / 16; object-fit: cover; }
 .mini-videos figcaption { font-size: 12.5px; line-height: 1.35; }
 .aussi { max-width: 40em; margin-top: 12px; }
-.benevolat { display: grid; gap: 12px; margin-top: 16px; }
-.carte-foot { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; align-items: center; padding: 16px; border: 1px solid var(--trait); border-radius: 14px; background: var(--papier); }
+.benevolat { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 16px; }
+.carte-foot { display: flex; flex-direction: column; gap: 12px; padding: 16px; border: 1px solid var(--trait); border-radius: 14px; background: var(--papier); }
+.carte-foot img { height: 300px; object-fit: cover; }
 .carte-foot figcaption { margin: 0; font-size: 16px; color: var(--encre); }
 .benevolat .etiquettes { margin-top: 0; }
 @media (max-width: 760px) {
-  .projet.avec-photo, .galerie, .carte-foot { grid-template-columns: 1fr; }
+  .projet.avec-photo, .galerie, .benevolat { grid-template-columns: 1fr; }
   .projet.avec-photo figure { max-width: 260px; }
   .galerie img, .galerie video, .galerie .g-haut video { height: auto; }
   .galerie .g-haut, .galerie .g-large { grid-column: auto; grid-row: auto; }
