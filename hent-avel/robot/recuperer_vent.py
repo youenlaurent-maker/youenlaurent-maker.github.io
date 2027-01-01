@@ -34,7 +34,7 @@ HEURES_EUROPE = list(range(0, 169, 3))
 HEURES_MONDE = list(range(0, 385, 6))                        # GFS s'arrête à 384 h (16 jours)
 CARREAU = 30                                                 # côté d'un carreau, en degrés
 BREST, FASTNET = (48.3, -5.0), (51.4, -9.6)
-FORMAT = "c"          # à changer si le contenu des fichiers change : le navigateur garde les anciens en mémoire
+FORMAT = "d"          # à changer si le contenu des fichiers change : le navigateur garde les anciens en mémoire
 SOURCE = "https://noaa-gfs-bdp-pds.s3.amazonaws.com"         # copie publique de GFS
 
 
@@ -123,7 +123,8 @@ def points_a_terre() -> np.ndarray:
 def carte(run: datetime, h: int, terre: np.ndarray) -> np.ndarray:
     """u et v à 10 m en dixièmes de m/s, puis hauteur des vagues en dixièmes de m : tableau (3, 721, 1440).
 
-    Une hauteur de vagues négative = point à terre. Elle sert au calcul près des côtes, mais la page ne l'affiche pas.
+    Une hauteur de vagues négative = point à terre : la page n'y dessine ni vent ni vagues.
+    La valeur sert au calcul près des côtes ; -1 = point à terre sans donnée.
     Lignes de 90° N à 90° S, colonnes de 0 à 359,75° E, tous les 0,25°.
     """
     u, v = champs(adresse(run, h), {"UGRD": "10 m above ground", "VGRD": "10 m above ground"})
@@ -131,7 +132,8 @@ def carte(run: datetime, h: int, terre: np.ndarray) -> np.ndarray:
     vagues = np.where(vagues > 1000, np.nan, vagues)           # 9999 = pas de donnée (terre)
     if not np.isfinite([u, v]).all() or np.abs([u, v]).max() > 120 or not 1 < np.nanmax(vagues) < 40:
         raise SystemExit(f"Données incohérentes à {h} h : on garde les précédentes.")
-    vagues = np.where(terre, -1, 1) * boucher(vagues)
+    vagues = boucher(vagues)
+    vagues = np.where(terre, -np.maximum(vagues, 0.1), vagues)
     return np.round(np.array([u, v, vagues]) * 10).astype("<i2")
 
 

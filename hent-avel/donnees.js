@@ -59,7 +59,7 @@ export function chargerCotes({ lignes, colonnes }, cote) {
   return Promise.all(lignes.flatMap((l) => colonnes.map(async (c) => {
     const k = modulo(c, 12);
     const ouest = k * cote - (k * cote >= 180 ? 360 : 0);      // bord ouest du fichier, entre -180 et 180
-    return [await (await telecharger(new URL(`cotes/${l}_${k}.json?v=6`, import.meta.url))).text(), c * cote - ouest];
+    return [await (await telecharger(new URL(`cotes/${l}_${k}.json?v=7`, import.meta.url))).text(), c * cote - ouest];
   })));
 }
 
