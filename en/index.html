@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&display=swap">
-  <link rel="stylesheet" href="../style.css?v=5">
+  <link rel="stylesheet" href="../style.css?v=6">
 </head>
 <body>
 
@@ -127,11 +127,30 @@
               <p class="date">Jun – Jul 2026</p>
               <h3>Worker internship, Bord à Bord</h3>
               <p>Builder of aluminium boats and sailboats: installing navigation electronics and sea trials before delivery.</p>
+              <div class="mini-videos">
+              <figure>
+                <video src="../videos/bord-a-bord-essais.mp4" poster="../images/bord-a-bord-essais.jpg" width="540" height="960"
+                       autoplay muted loop playsinline preload="metadata" aria-label="Video of the sea trials of two boats for the Guinean National Gendarmerie"></video>
+                <figcaption><span class="badge">▶ Sea trials of two boats for the Guinean National Gendarmerie</span></figcaption>
+              </figure>
+              </div>
             </li>
             <li>
               <p class="date">2022 – 2026</p>
               <h3>Sailing instructor, Carantec nautical centre</h3>
               <p>Courses in Optimist, Catsy, Topaz 12, T1 and RS Cat 16, for children and adults. CQP Initiateur Voile certificate.</p>
+              <div class="mini-videos">
+              <figure>
+                <video src="../videos/stagiaires-t1.mp4" poster="../images/stagiaires-t1.jpg" width="540" height="960"
+                       autoplay muted loop playsinline preload="metadata" aria-label="Video of my trainees on a T1"></video>
+                <figcaption><span class="badge">▶ My trainees on a T1</span></figcaption>
+              </figure>
+              <figure>
+                <video src="../videos/stagiaires-topaz.mp4" poster="../images/stagiaires-topaz.jpg" width="540" height="960"
+                       autoplay muted loop playsinline preload="metadata" aria-label="Video of my trainees on a Topaz 12"></video>
+                <figcaption><span class="badge">▶ On a Topaz 12</span></figcaption>
+              </figure>
+              </div>
             </li>
           </ul>
         </div>
@@ -187,14 +206,19 @@
 
       <!-- Galerie voile : une photo et une vidéo (muette, en boucle) -->
       <div class="galerie">
-        <figure>
+        <figure class="g-photo">
           <img src="../images/rcm-equipage.jpg" width="1600" height="1065" loading="lazy" alt="The SeaTech Sailing Team crew waving from the Grand Surprise during the RCM 2026">
           <figcaption>My crew at the RCM 2026</figcaption>
         </figure>
-        <figure>
+        <figure class="g-haut">
           <video src="../videos/navigation-1.mp4" poster="../images/navigation-1.jpg" width="540" height="960"
                  autoplay muted loop playsinline preload="metadata" aria-label="Video of a catamaran sail"></video>
-          <figcaption>One of my catamaran sails</figcaption>
+          <figcaption><span class="badge">▶ One of my catamaran sails</span></figcaption>
+        </figure>
+        <figure class="g-large">
+          <video src="../videos/navigation-2.mp4" poster="../images/navigation-2.jpg" width="640" height="352"
+                 autoplay muted loop playsinline preload="metadata" aria-label="Video of another of my catamaran sails"></video>
+          <figcaption><span class="badge">▶ Another sail</span></figcaption>
         </figure>
       </div>
 
@@ -208,9 +232,7 @@
       </div>
 
       <h3 class="sous-titre">Also</h3>
-      <ul class="etiquettes">
-        <li>Music, concerts and festivals</li><li>Hiking and new landscapes</li><li>Travelling</li><li>Skiing</li><li>Boxing</li><li>Calisthenics</li><li>Handball</li><li>Badminton</li><li>Tennis</li><li>Table tennis</li><li>Athletics</li><li>Running</li>
-      </ul>
+      <p class="aussi">Music, concerts and festivals, hiking to discover new landscapes, travelling… and always keen to try new things, like a new sport whenever I get the chance.</p>
     </section>
 
   </main>

@@ -9,7 +9,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600&display=swap">
-  <link rel="stylesheet" href="style.css?v=5">
+  <link rel="stylesheet" href="style.css?v=6">
 </head>
 <body>
 
@@ -134,11 +134,30 @@
               <p class="date">juin – juil. 2026</p>
               <h3>Stage ouvrier, Bord à Bord</h3>
               <p>Constructeur de bateaux en aluminium et de voiliers : installation de l'électronique de navigation et essais en mer avant livraison.</p>
+              <div class="mini-videos">
+              <figure>
+                <video src="videos/bord-a-bord-essais.mp4" poster="images/bord-a-bord-essais.jpg" width="540" height="960"
+                       autoplay muted loop playsinline preload="metadata" aria-label="Vidéo des essais en mer de deux bateaux pour la Gendarmerie nationale de Guinée"></video>
+                <figcaption><span class="badge">▶ Essais en mer de deux bateaux pour la Gendarmerie nationale de Guinée</span></figcaption>
+              </figure>
+              </div>
             </li>
             <li>
               <p class="date">2022 – 2026</p>
               <h3>Moniteur de voile, centre nautique de Carantec</h3>
               <p>Stages en Optimist, Catsy, Topaz 12, T1 et RS Cat 16, pour enfants et adultes. CQP Initiateur Voile.</p>
+              <div class="mini-videos">
+              <figure>
+                <video src="videos/stagiaires-t1.mp4" poster="images/stagiaires-t1.jpg" width="540" height="960"
+                       autoplay muted loop playsinline preload="metadata" aria-label="Vidéo de mes stagiaires en T1"></video>
+                <figcaption><span class="badge">▶ Mes stagiaires en T1</span></figcaption>
+              </figure>
+              <figure>
+                <video src="videos/stagiaires-topaz.mp4" poster="images/stagiaires-topaz.jpg" width="540" height="960"
+                       autoplay muted loop playsinline preload="metadata" aria-label="Vidéo de mes stagiaires en Topaz 12"></video>
+                <figcaption><span class="badge">▶ En Topaz 12</span></figcaption>
+              </figure>
+              </div>
             </li>
           </ul>
         </div>
@@ -195,14 +214,19 @@
 
       <!-- Galerie voile : une photo et une vidéo (muette, en boucle) -->
       <div class="galerie">
-        <figure>
+        <figure class="g-photo">
           <img src="images/rcm-equipage.jpg" width="1600" height="1065" loading="lazy" alt="L'équipage du SeaTech Sailing Team qui salue depuis le Grand Surprise pendant la RCM 2026">
           <figcaption>Mon équipage à la RCM 2026</figcaption>
         </figure>
-        <figure>
+        <figure class="g-haut">
           <video src="videos/navigation-1.mp4" poster="images/navigation-1.jpg" width="540" height="960"
                  autoplay muted loop playsinline preload="metadata" aria-label="Vidéo d'une navigation en catamaran"></video>
-          <figcaption>Une de mes navigations en catamaran</figcaption>
+          <figcaption><span class="badge">▶ Une de mes navigations en catamaran</span></figcaption>
+        </figure>
+        <figure class="g-large">
+          <video src="videos/navigation-2.mp4" poster="images/navigation-2.jpg" width="640" height="352"
+                 autoplay muted loop playsinline preload="metadata" aria-label="Vidéo d'une autre de mes navigations en catamaran"></video>
+          <figcaption><span class="badge">▶ Une autre navigation</span></figcaption>
         </figure>
       </div>
 
@@ -216,9 +240,7 @@
       </div>
 
       <h3 class="sous-titre">Et aussi</h3>
-      <ul class="etiquettes">
-        <li>Musique, concerts et festivals</li><li>Randonnée et nouveaux paysages</li><li>Voyages</li><li>Ski</li><li>Boxe</li><li>Calisthénie</li><li>Handball</li><li>Badminton</li><li>Tennis</li><li>Tennis de table</li><li>Athlétisme</li><li>Course à pied</li>
-      </ul>
+      <p class="aussi">Musique, concerts et festivals, randonnées pour découvrir de nouveaux paysages, voyages… et toujours l'envie d'essayer de nouvelles choses, comme de nouveaux sports dès que j'en ai l'occasion.</p>
     </section>
 
   </main>
