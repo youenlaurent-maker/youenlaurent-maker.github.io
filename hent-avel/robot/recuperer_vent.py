@@ -1,12 +1,15 @@
-"""Robot Hent Avel : télécharge la dernière prévision GFS et prépare les données du site.
+"""Robot Hent Avel : télécharge la dernière prévision GFS et la découpe pour le site.
 
 Lancé par GitHub (voir .github/workflows/vent-gfs.yml). Écrit dans le dossier donné :
-  vent.json  le vent sur toute la zone, et sa description (limites, pas, date de la prévision)
-  route.json la route Brest -> Fastnet, affichée à l'ouverture de la page
+  infos.json            date de la prévision et description des fichiers ci-dessous
+  route.json            la route Brest -> Fastnet, affichée à l'ouverture de la page
+  <date>/europe.bin     vent détaillé près de l'Europe : 0,25°, toutes les 3 h, 7 jours
+  <date>/apercu.bin     vent du monde très simplifié, pour dessiner les flèches
+  <date>/L_C.bin        vent du monde en carreaux de 30° (ligne L, colonne C) : 0,5°, 6 h, 16 jours
 
 Essai : python recuperer_vent.py donnees
 """
-import base64
+import gzip
 import json
 import math
 import sys
@@ -24,13 +27,13 @@ DOSSIER_SITE = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(DOSSIER_SITE))
 from routeur_web import Vent, calculer, charger_cotes  # noqa: E402
 
-# --- Réglages : pour agrandir la zone, changer ces nombres et refaire cotes.geojson ---
-NORD, SUD, OUEST, EST = 53, 43, -12, 3      # degrés
-PAS_GRILLE = 0.25                           # degrés (celui de GFS)
-PAS_TEMPS, DUREE = 3, 120                   # heures
-
+# --- Réglages ---
+EUROPE = {"nord": 60, "sud": 35, "ouest": -20, "est": 10}    # zone détaillée, en degrés
+HEURES_EUROPE = list(range(0, 169, 3))
+HEURES_MONDE = list(range(0, 385, 6))                        # GFS s'arrête à 384 h (16 jours)
+CARREAU = 30                                                 # côté d'un carreau, en degrés
 BREST, FASTNET = (48.3, -5.0), (51.4, -9.6)
-SOURCE = "https://noaa-gfs-bdp-pds.s3.amazonaws.com"    # copie publique de GFS
+SOURCE = "https://noaa-gfs-bdp-pds.s3.amazonaws.com"         # copie publique de GFS
 
 
 def adresse(run: datetime, h: int) -> str:
@@ -55,20 +58,23 @@ def lire(url: str, plage: str | None = None) -> bytes:
 
 
 def derniere_prevision() -> datetime:
-    """Date du dernier run GFS complet jusqu'à DUREE heures (il y en a un toutes les 6 h)."""
+    """Date du dernier run GFS complet (il y en a un toutes les 6 h)."""
     maintenant = datetime.now(timezone.utc)
     run = maintenant.replace(hour=maintenant.hour // 6 * 6, minute=0, second=0, microsecond=0)
     for _ in range(8):
         try:
-            lire(adresse(run, DUREE) + ".idx")
+            lire(adresse(run, HEURES_MONDE[-1]) + ".idx")
             return run
         except urllib.error.HTTPError:
             run -= timedelta(hours=6)
     raise SystemExit("Aucune prévision GFS récente trouvée.")
 
 
-def carte(run: datetime, h: int) -> tuple[np.ndarray, np.ndarray]:
-    """u et v à 10 m (m/s) sur la zone, à l'échéance h. Lignes du nord au sud."""
+def carte(run: datetime, h: int) -> np.ndarray:
+    """u et v à 10 m sur toute la Terre, en dixièmes de m/s : tableau (2, 721, 1440).
+
+    Lignes de 90° N à 90° S, colonnes de 0 à 359,75° E, tous les 0,25°.
+    """
     url = adresse(run, h)
     # L'index .idx donne la position de chaque variable : on ne télécharge que u et v,
     # soit environ 2 Mo au lieu de 500 Mo.
@@ -78,40 +84,69 @@ def carte(run: datetime, h: int) -> tuple[np.ndarray, np.ndarray]:
         if li[3] in ("UGRD", "VGRD") and li[4] == "10 m above ground":
             fin = int(lignes[n + 1][1]) - 1 if n + 1 < len(lignes) else ""
             message = eccodes.codes_new_from_message(lire(url, f"bytes={li[1]}-{fin}"))
-            ni, nj = eccodes.codes_get(message, "Nj"), eccodes.codes_get(message, "Ni")
-            champs[li[3]] = eccodes.codes_get_values(message).reshape(ni, nj)
+            champs[li[3]] = eccodes.codes_get_values(message).reshape(721, 1440)
             eccodes.codes_release(message)
-    # Grille GFS : latitudes de 90 à -90, longitudes de 0 à 359,75
-    i = np.arange(round((90 - NORD) / PAS_GRILLE), round((90 - SUD) / PAS_GRILLE) + 1)
-    j = np.arange(round(OUEST / PAS_GRILLE), round(EST / PAS_GRILLE) + 1) % round(360 / PAS_GRILLE)
-    return champs["UGRD"][np.ix_(i, j)], champs["VGRD"][np.ix_(i, j)]
+    uv = np.array([champs["UGRD"], champs["VGRD"]])
+    if not np.isfinite(uv).all() or np.abs(uv).max() > 120:
+        raise SystemExit(f"Vent incohérent à {h} h : on garde les données précédentes.")
+    return np.round(uv * 10).astype("<i2")
+
+
+def ecrire(chemin: Path, uv: np.ndarray) -> None:
+    """Enregistre un bloc de vent compressé.
+
+    On écrit l'écart avec la colonne précédente plutôt que la valeur : ce sont de petits nombres,
+    qui se compressent beaucoup mieux. La page refait l'addition (voir donnees.js).
+    """
+    ecarts = np.diff(uv, axis=-1, prepend=np.zeros_like(uv[..., :1]))
+    chemin.write_bytes(gzip.compress(ecarts.astype("<i2").tobytes(), 9, mtime=0))
 
 
 def main(sortie: Path) -> None:
     run = derniere_prevision()
     print("Prévision GFS du", run)
-    heures = range(0, DUREE + 1, PAS_TEMPS)
+    dossier = sortie / f"{run:%Y%m%d%H}"
+    dossier.mkdir(parents=True, exist_ok=True)
+
+    lignes = np.arange((90 - EUROPE["nord"]) * 4, (90 - EUROPE["sud"]) * 4 + 1)
+    colonnes = np.arange(EUROPE["ouest"] * 4, EUROPE["est"] * 4 + 1) % 1440
+
+    def preparer(h):                       # on ne garde en mémoire que ce qui sert
+        c = carte(run, h)
+        return (c[:, lignes][:, :, colonnes] if h in HEURES_EUROPE else None,
+                c[:, ::2, ::2] if h in HEURES_MONDE else None)
+
+    heures = sorted({*HEURES_EUROPE, *HEURES_MONDE})
     with ThreadPoolExecutor(6) as groupe:                      # 6 téléchargements à la fois
-        cartes = list(groupe.map(lambda h: carte(run, h), heures))
-    uv = np.array(cartes).swapaxes(0, 1)                       # (2, cartes, lignes, colonnes)
-    if not np.isfinite(uv).all() or np.abs(uv).max() > 100:
-        raise SystemExit("Vent incohérent : on garde les données précédentes.")
-    octets = np.round(uv * 100).astype("<i2").tobytes()
-    meta = {"run": run.strftime("%Y-%m-%dT%H:%M:%SZ"), "nord": NORD, "ouest": OUEST,
-            "pas_grille": PAS_GRILLE, "nb_lat": uv.shape[2], "nb_lon": uv.shape[3],
-            "pas_temps": PAS_TEMPS, "nb_cartes": uv.shape[1],
-            "uv": base64.b64encode(octets).decode()}
+        cartes = list(groupe.map(preparer, heures))
+    europe = np.stack([c[0] for c in cartes if c[0] is not None], axis=1)
+    monde = np.stack([c[1] for c in cartes if c[1] is not None], axis=1)     # (2, heures, 361, 720)
+
+    ecrire(dossier / "europe.bin", europe)
+    apercu = monde[:, :, :301:5, ::5]                          # un point tous les 2,5°, jusqu'à 60° S
+    ecrire(dossier / "apercu.bin", apercu)
+    n = CARREAU * 2
+    for ligne in range(5):                                     # de 90° N à 60° S
+        for colonne in range(12):                              # de 0 à 360° E
+            ecrire(dossier / f"{ligne}_{colonne}.bin",
+                   monde[:, :, ligne * n:(ligne + 1) * n, colonne * n:(colonne + 1) * n])
+
+    infos = {
+        "run": run.strftime("%Y-%m-%dT%H:%M:%SZ"), "dossier": dossier.name,
+        "europe": {"nord": EUROPE["nord"], "ouest": EUROPE["ouest"], "pas": 0.25,
+                   "nb_lat": europe.shape[2], "nb_lon": europe.shape[3], "heures": HEURES_EUROPE},
+        "apercu": {"nord": 90, "ouest": 0, "pas": 2.5,
+                   "nb_lat": apercu.shape[2], "nb_lon": apercu.shape[3], "heures": HEURES_MONDE},
+        "monde": {"carreau": CARREAU, "pas": 0.5, "heures": HEURES_MONDE},
+    }
 
     # Route affichée à l'ouverture : départ à la prochaine heure ronde
-    cotes = charger_cotes((DOSSIER_SITE / "cotes.geojson").read_text(encoding="utf-8"))
+    cotes = charger_cotes([((DOSSIER_SITE / "cotes" / "europe.json").read_text(encoding="utf-8"), 0)])
     t_dep = math.ceil((datetime.now(timezone.utc) - run).total_seconds() / 3600)
-    route = calculer(*BREST, *FASTNET, Vent(meta), cotes, t_dep)
-    route["run"] = meta["run"]
+    route = calculer(*BREST, *FASTNET, Vent(infos["europe"], europe.tobytes()), cotes, t_dep)
     print("Brest -> Fastnet :", route.get("erreur") or f"{route['duree']} h")
-
-    sortie.mkdir(parents=True, exist_ok=True)
-    (sortie / "vent.json").write_text(json.dumps(meta), encoding="utf-8")
     (sortie / "route.json").write_text(json.dumps(route, ensure_ascii=False), encoding="utf-8")
+    (sortie / "infos.json").write_text(json.dumps(infos), encoding="utf-8")
 
 
 if __name__ == "__main__":

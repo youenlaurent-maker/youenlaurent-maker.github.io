@@ -1,41 +1,39 @@
-# Robot : télécharge la dernière prévision GFS et met à jour les données du site Hent Avel.
-# Les données vont dans une branche à part, « donnees », qui ne contient que la dernière version :
-# le dépôt ne grossit donc pas à chaque passage.
+# Robot : télécharge la dernière prévision GFS, puis publie tout le site avec ces données.
+# Les données ne sont pas enregistrées dans le dépôt : il ne grossit donc pas à chaque passage.
+# Réglage nécessaire : Settings > Pages > Source = « GitHub Actions ».
 name: Vent GFS
 
 on:
   schedule:
-    - cron: "47 4,10,16,22 * * *"   # heures UTC : environ 5 h après chaque prévision GFS
+    - cron: "23 5,11,17,23 * * *"   # heures UTC : un peu plus de 5 h après chaque prévision GFS
   workflow_dispatch:                # bouton « Run workflow » pour le lancer à la main
-  push:                             # et à chaque modification du routeur
+  push:                             # et à chaque modification du site
     branches: [main]
-    paths: ["hent-avel/**", ".github/workflows/vent-gfs.yml"]
 
 permissions:
-  contents: write                   # pour enregistrer la branche « donnees »
+  contents: read
+  pages: write                      # pour publier le site
+  id-token: write
 
 concurrency:
   group: vent-gfs                   # jamais deux robots en même temps
 
 jobs:
-  vent:
+  publier:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
+    environment:
+      name: github-pages
+      url: ${{ steps.publication.outputs.page_url }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with:
           python-version: "3.13"
       - run: pip install numpy shapely eccodes
-      - run: python hent-avel/robot/recuperer_vent.py donnees
-      - name: Enregistrer dans la branche donnees
-        env:
-          JETON: ${{ github.token }}
-        run: |
-          cd donnees
-          git init -q -b donnees
-          git config user.name "Robot Hent Avel"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add .
-          git commit -qm "Prévision GFS"
-          git push --force "https://x-access-token:${JETON}@github.com/${GITHUB_REPOSITORY}.git" donnees
+      - run: python hent-avel/robot/recuperer_vent.py hent-avel/donnees
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: .
+      - id: publication
+        uses: actions/deploy-pages@v5
