@@ -118,7 +118,8 @@ class Vent:
 
     meta   : limites nord et ouest, pas de la grille (degrés), nombre de lignes et de colonnes,
              heures des cartes. Les longitudes peuvent dépasser 180 : 190 veut dire 170° ouest.
-    octets : le vent, en entiers sur 2 octets (dixièmes de m/s) : toutes les cartes de u, puis celles de v
+    octets : entiers sur 2 octets : toutes les cartes de u, puis celles de v (dixièmes de m/s),
+             puis celles de la hauteur des vagues (dixièmes de mètre, 0 = pas de donnée)
     """
 
     def __init__(self, meta: dict, octets):
@@ -128,15 +129,15 @@ class Vent:
         self.est = self.ouest + (self.nj - 1) * self.pas
         self.heures = np.array(meta["heures"], float)
         self.t_max = float(self.heures[-1])               # dernière heure connue
-        cartes = np.frombuffer(octets, dtype="<i2").reshape(2, len(self.heures), self.ni, self.nj)
-        self.u, self.v = cartes.astype("f4") / 10         # m/s
+        cartes = np.frombuffer(octets, dtype="<i2").reshape(3, len(self.heures), self.ni, self.nj)
+        self.u, self.v, self.h = cartes.astype("f4") / 10         # m/s, m/s, m
 
     def dans_zone(self, lat, lon):
         return ((self.sud <= lat) & (lat < self.nord) & (np.abs(lat) < 80)
                 & (self.ouest <= lon) & (lon < self.est))
 
-    def en(self, lat, lon, t):
-        """(direction d'où vient le vent en degrés, force en nœuds) aux points donnés, à t heures."""
+    def lire(self, tableaux, lat, lon, t):
+        """Valeur de chaque tableau (self.u, self.v ou self.h) aux points donnés, à t heures."""
         k = min(int(np.searchsorted(self.heures, t, side="right")) - 1, len(self.heures) - 2)   # carte juste avant t
         w = (t - self.heures[k]) / (self.heures[k + 1] - self.heures[k])      # 0 = carte k, 1 = carte k+1
         y = (self.nord - np.asarray(lat, float)) / self.pas   # les lignes vont du nord au sud
@@ -145,14 +146,28 @@ class Vent:
         j = np.clip(np.floor(x).astype(int), 0, self.nj - 2)
         y, x = y - i, x - j
 
-        def lire(c):
+        def interpoler(c):
             def coins(carte):                             # interpolation entre les 4 coins de la case
                 return ((1 - y) * (1 - x) * carte[i, j] + (1 - y) * x * carte[i, j + 1]
                         + y * (1 - x) * carte[i + 1, j] + y * x * carte[i + 1, j + 1])
             return (1 - w) * coins(c[k]) + w * coins(c[k + 1])     # puis entre les deux heures
 
-        u, v = lire(self.u), lire(self.v)
+        return [interpoler(c) for c in tableaux]
+
+    def en(self, lat, lon, t):
+        """(direction d'où vient le vent en degrés, force en nœuds) aux points donnés, à t heures."""
+        u, v = self.lire((self.u, self.v), lat, lon, t)
         return (180 + np.degrees(np.arctan2(u, v))) % 360, np.hypot(u, v) * 1.943844
+
+    def permis(self, lat, lon, t, vent_max, vagues_max):
+        """True là où le vent (nœuds) et les vagues (mètres) restent sous les limites. None = pas de limite."""
+        u, v, h = self.lire((self.u, self.v, self.h), lat, lon, min(t, self.t_max))
+        ok = np.ones(np.shape(u), bool)
+        if vent_max is not None:
+            ok &= np.hypot(u, v) * 1.943844 <= vent_max
+        if vagues_max is not None:
+            ok &= h <= vagues_max
+        return ok
 
 
 # ----------------------------------------------------------------------
@@ -224,13 +239,15 @@ def elaguer(lat0, lon0, lat1, lon1, lat2, lon2, visitees, taille, cotes):
 
 
 def router(lat_dep, lon_dep, lat_arr, lon_arr, vent, polaire, cotes=None, t_dep=0.0, dt=1.0,
-           taille=1.8, penalite=1 / 6, progression=None):
+           taille=1.8, penalite=1 / 6, progression=None, vent_max=None, vagues_max=None):
     """Route la plus rapide entre deux points.
 
     t_dep       : heure de départ, en heures depuis le début de la prévision
     dt          : pas de temps, en heures ; taille : côté des cases du tri, en milles
     penalite    : temps perdu par virement ou empannage, en heures
     progression : fonction appelée à chaque pas avec le nombre d'heures déjà calculées
+    vent_max, vagues_max : limites à ne pas dépasser, en nœuds et en mètres (None = pas de limite).
+                  Un bateau bloqué par le mauvais temps attend sur place ; s'il est rattrapé, il est éliminé.
     Sortie      : (route_lat, route_lon, duree, isochrones), avec duree = None si l'arrivée
                   n'est pas atteinte avant la fin de la prévision
     """
@@ -239,6 +256,8 @@ def router(lat_dep, lon_dep, lat_arr, lon_arr, vent, polaire, cotes=None, t_dep=
     # Tableau des cases déjà visitées, deux fois plus grand que la zone (départ au milieu)
     visitees = np.zeros([int(2 * 60 * (cote + 1) / taille) for cote in
                          (vent.nord - vent.sud, vent.est - vent.ouest)], bool)
+    limites = vent_max is not None or vagues_max is not None
+    retenus = np.array([False])                # bateaux près de l'arrivée, mais où le temps est trop mauvais
     duree, gagnant = None, None
     n = 0
     while duree is None and t_dep + (n + 1) * dt <= vent.t_max + 1e-9:
@@ -256,13 +275,25 @@ def router(lat_dep, lon_dep, lat_arr, lon_arr, vent, polaire, cotes=None, t_dep=
         lon2 = (lo + d / (60 * np.cos(np.radians(la))) * np.sin(np.radians(CAPS))).ravel()
         parents = np.repeat(actifs, len(CAPS))
 
+        am2 = am2.ravel()
+        attente = np.array([], dtype=int)       # bateaux qui restent sur place pendant ce pas
+        if limites:                             # on enlève les positions où le temps serait trop mauvais
+            t = t_dep + (n + 1) * dt
+            ok = vent.permis(lat2, lon2, t, vent_max, vagues_max)
+            retenus[parents[~ok]] = True
+            lat2, lon2, am2, parents = lat2[ok], lon2[ok], am2[ok], parents[ok]
+
         # --- 2. On ne garde que les meilleurs ---
         g = elaguer(lat_dep, lon_dep, lat[parents], lon[parents], lat2, lon2, visitees, taille, cotes)
-        if len(g):
-            lat, lon, am = lat2[g], lon2[g], am2.ravel()[g]
-            historique.append((lat, lon, parents[g]))
-        else:                                   # calme plat : toute la flotte attend le vent sur place
-            historique.append((lat, lon, np.arange(len(lat))))
+        if limites:
+            attente = np.flatnonzero((retenus | (len(g) == 0)) & vent.permis(lat, lon, t, vent_max, vagues_max))
+        elif len(g) == 0:                       # calme plat : toute la flotte attend le vent sur place
+            attente = np.arange(len(lat))
+        if len(g) + len(attente) == 0:          # le mauvais temps a rattrapé tout le monde
+            break
+        lat, lon, am = (np.concatenate([apres[g], avant[attente]])
+                        for apres, avant in ((lat2, lat), (lon2, lon), (am2, am)))
+        historique.append((lat, lon, np.concatenate([parents[g], attente])))
         n += 1
         if progression is not None:
             progression(n * dt)
@@ -275,6 +306,10 @@ def router(lat_dep, lon_dep, lat_arr, lon_arr, vent, polaire, cotes=None, t_dep=
             t_fin = np.where(v > 0, distance(lat, lon, lat_arr, lon_arr) / v, np.inf)
         t_fin = t_fin + np.where(manoeuvre(amure(cap, dir_vent), am), penalite, 0)
         t_fin[~vent.dans_zone(lat, lon)] = np.inf
+        retenus = np.zeros(len(lat), bool)
+        if limites and not vent.permis(lat_arr, lon_arr, t_dep + (n + 1) * dt, vent_max, vagues_max):
+            retenus = t_fin <= dt               # il faut attendre avant d'entrer
+            continue
         for j in np.argsort(t_fin, kind="stable"):
             if t_fin[j] > dt:
                 break
@@ -300,12 +335,13 @@ def router(lat_dep, lon_dep, lat_arr, lon_arr, vent, polaire, cotes=None, t_dep=
 # ----------------------------------------------------------------------
 # Ce que la page appelle
 # ----------------------------------------------------------------------
-def calculer(lat_dep, lon_dep, lat_arr, lon_arr, vent, polaire, cotes, t_dep, progression=None) -> dict:
+def calculer(lat_dep, lon_dep, lat_arr, lon_arr, vent, polaire, cotes, t_dep, progression=None,
+             vent_max=None, vagues_max=None) -> dict:
     """Vérifie les points, lance le routage et renvoie un résultat prêt pour la page.
 
     Sortie : {"erreur": message, "agrandir": True s'il vaut la peine d'essayer une zone plus grande,
               "prevision_courte": True si une prévision plus longue pourrait suffire}
-             ou {"duree": h, "distance": milles, "points": [...], "isochrones": [...],
+             ou {"duree": h, "distance": milles, "vent_max": nœuds, "vagues_max": mètres, "points": [...], "isochrones": [...],
                  "agrandir": True si la route passe près du bord de la zone chargée}
     """
     for nom, la, lo in [("départ", lat_dep, lon_dep), ("arrivée", lat_arr, lon_arr)]:
@@ -317,14 +353,21 @@ def calculer(lat_dep, lon_dep, lat_arr, lon_arr, vent, polaire, cotes, t_dep, pr
     if directe < 1:
         return {"erreur": "Le départ et l'arrivée sont presque au même endroit.", "agrandir": False}
 
-    # Sur une longue route, des cases un peu plus grandes gardent un calcul rapide
+    limites = vent_max is not None or vagues_max is not None
+    if limites and not vent.permis(lat_dep, lon_dep, t_dep, vent_max, vagues_max):
+        return {"erreur": "Au départ, le vent ou les vagues dépassent déjà ta limite. Essaie une autre heure de départ.",
+                "agrandir": False}
+
+    # Petites cases = route plus précise ; sur une longue route, des cases plus grandes gardent un calcul rapide
     # Un bateau très rapide couvre aussi plus de mer à chaque heure
-    taille = float(np.clip(directe / 900, 1.8, 3) * max(1, polaire.max / 15))
+    taille = float(np.clip(directe / 600, 1, 3) * max(1, polaire.max / 15))
     r_lat, r_lon, duree, iso = router(lat_dep, lon_dep, lat_arr, lon_arr, vent, polaire, cotes, t_dep,
-                                      taille=taille, progression=progression)
+                                      taille=taille, progression=progression, vent_max=vent_max, vagues_max=vagues_max)
     if duree is None:
         # Si la flotte s'est arrêtée avant la fin de la prévision, c'est qu'elle manquait de place
-        return {"erreur": "Pas d'arrivée possible avant la fin de la prévision (16 jours). "
+        return {"erreur": "Aucune route ne respecte tes limites de vent et de vagues. "
+                          "Essaie une autre heure de départ ou des limites plus hautes." if limites else
+                          "Pas d'arrivée possible avant la fin de la prévision (16 jours). "
                           "Essaie un départ plus tôt ou une route plus courte.",
                 "agrandir": t_dep + len(iso) < vent.t_max, "prevision_courte": True}
 
@@ -333,8 +376,10 @@ def calculer(lat_dep, lon_dep, lat_arr, lon_arr, vent, polaire, cotes, t_dep, pr
     heures = [float(k) for k in range(len(r_lat) - 1)] + [duree]
     for k, h in enumerate(heures):
         dir_vent, force = vent.en(r_lat[k], r_lon[k], min(t_dep + h, vent.t_max))
+        [vagues] = vent.lire([vent.h], r_lat[k], r_lon[k], min(t_dep + h, vent.t_max))
         p = {"h": round(h, 3), "lat": round(r_lat[k], 4), "lon": round(r_lon[k], 4),
-             "vent_dir": round(float(dir_vent)) % 360, "vent_force": round(float(force), 1)}
+             "vent_dir": round(float(dir_vent)) % 360, "vent_force": round(float(force), 1),
+             "vagues": round(float(vagues), 1)}
         if k < len(heures) - 1:
             d = float(distance(r_lat[k], r_lon[k], r_lat[k + 1], r_lon[k + 1]))
             total += d
@@ -351,4 +396,5 @@ def calculer(lat_dep, lon_dep, lat_arr, lon_arr, vent, polaire, cotes, t_dep, pr
     bord = (max(r_lat) > vent.nord - 1 or min(r_lat) < vent.sud + 1
             or max(r_lon) > vent.est - 1 or min(r_lon) < vent.ouest + 1)
     return {"duree": round(duree, 3), "distance": round(total, 1), "t_dep": t_dep, "ecart": ecart,
+            "vent_max": max(p["vent_force"] for p in points), "vagues_max": max(p["vagues"] for p in points),
             "points": points, "isochrones": isochrones, "agrandir": bool(bord)}

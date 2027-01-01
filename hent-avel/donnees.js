@@ -1,6 +1,7 @@
 // Lecture des données préparées par le robot. Utilisé par la page (app.js) et par le calcul (calcul.js).
-// Un « bloc » de vent = { nord, ouest, pas, nb_lat, nb_lon, heures, uv } : uv contient toutes les cartes
-// de u, puis toutes celles de v, en dixièmes de m/s.
+// Un « bloc » = { nord, ouest, pas, nb_lat, nb_lon, heures, valeurs } : valeurs contient toutes les cartes de u,
+// puis celles de v (vent, en dixièmes de m/s), puis celles de la hauteur des vagues (en dixièmes de mètre).
+const CHAMPS = 3;
 const DONNEES = new URL("donnees/", import.meta.url).href;
 
 export async function telecharger(adresse, options) {
@@ -12,18 +13,18 @@ export async function telecharger(adresse, options) {
 export const lireInfos = async () => (await telecharger(DONNEES + "infos.json", { cache: "no-cache" })).json();
 export const lireExemple = async () => (await telecharger(DONNEES + "route.json", { cache: "no-cache" })).json();
 
-// Télécharge et décompresse un fichier de vent. nb_lon sert à refaire l'addition des écarts.
-async function lireVent(dossier, nom, nb_lon) {
+// Télécharge et décompresse un fichier de données. nb_lon sert à refaire l'addition des écarts.
+async function lireFichier(dossier, nom, nb_lon) {
   const reponse = await telecharger(`${DONNEES}${dossier}/${nom}.bin`);
   const flux = reponse.body.pipeThrough(new DecompressionStream("gzip"));
-  const uv = new Int16Array(await new Response(flux).arrayBuffer());
-  for (let i = 0; i < uv.length; i++) if (i % nb_lon) uv[i] += uv[i - 1];
-  return uv;
+  const valeurs = new Int16Array(await new Response(flux).arrayBuffer());
+  for (let i = 0; i < valeurs.length; i++) if (i % nb_lon) valeurs[i] += valeurs[i - 1];
+  return valeurs;
 }
 
 // nom = "europe" ou "apercu"
 export async function chargerBloc(infos, nom) {
-  return { ...infos[nom], uv: await lireVent(infos.dossier, nom, infos[nom].nb_lon) };
+  return { ...infos[nom], valeurs: await lireFichier(infos.dossier, nom, infos[nom].nb_lon) };
 }
 
 // Numéros des carreaux qui couvrent une zone. Une colonne peut être négative ou dépasser 11 :
@@ -40,17 +41,17 @@ export async function chargerCarreaux(infos, { lignes, colonnes }) {
   const { carreau, pas, heures } = infos.monde;
   const n = carreau / pas;                                // points par côté de carreau
   const nb_lat = lignes.length * n, nb_lon = colonnes.length * n;
-  const uv = new Int16Array(2 * heures.length * nb_lat * nb_lon);
+  const valeurs = new Int16Array(CHAMPS * heures.length * nb_lat * nb_lon);
   await Promise.all(lignes.flatMap((l, i) => colonnes.map(async (c, j) => {
-    const morceau = await lireVent(infos.dossier, `${l}_${modulo(c, 12)}`, n);
-    for (let carte = 0; carte < 2 * heures.length; carte++) {
+    const morceau = await lireFichier(infos.dossier, `${l}_${modulo(c, 12)}`, n);
+    for (let carte = 0; carte < CHAMPS * heures.length; carte++) {
       for (let k = 0; k < n; k++) {                       // on recopie ligne par ligne
         const source = (carte * n + k) * n;
-        uv.set(morceau.subarray(source, source + n), (carte * nb_lat + i * n + k) * nb_lon + j * n);
+        valeurs.set(morceau.subarray(source, source + n), (carte * nb_lat + i * n + k) * nb_lon + j * n);
       }
     }
   })));
-  return { nord: 90 - lignes[0] * carreau, ouest: colonnes[0] * carreau, pas, nb_lat, nb_lon, heures, uv };
+  return { nord: 90 - lignes[0] * carreau, ouest: colonnes[0] * carreau, pas, nb_lat, nb_lon, heures, valeurs };
 }
 
 // Les côtes des mêmes carreaux : liste de [texte GeoJSON, décalage en longitude]
