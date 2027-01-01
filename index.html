@@ -1,11 +1,95 @@
 <!DOCTYPE html>
 <html lang="fr">
-  <head>
-    <meta charset="UTF-8">
-    <title>Youen Laurent</title>
-  </head>
-  <body>
-    <h1>Bonjour, je suis Youen</h1>
-    <p>Une phrase sur toi.</p>
-  </body>
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Youen Laurent, architecture navale</title>
+  <meta name="description" content="Portfolio de Youen Laurent : architecture navale, routage météo et projets autour de la voile.">
+  <link rel="stylesheet" href="style.css?v=1">
+</head>
+<body>
+
+  <!-- ===== En-tête : ton nom et une phrase qui te résume ===== -->
+  <header class="entete">
+    <p class="surtitre">Architecture navale · Voile</p>
+    <h1>Youen Laurent</h1>
+    <p class="accroche">
+      Étudiant à SeaTech (Université de Toulon), je navigue en catamaran et je construis
+      des outils de calcul pour faire aller les bateaux plus vite et plus sûrement.
+    </p>
+    <nav>
+      <a href="#projets">Projets</a>
+      <a href="#a-propos">À propos</a>
+    </nav>
+  </header>
+
+  <main>
+
+    <!-- ===== Projets : une <article> par projet ===== -->
+    <section id="projets">
+      <h2>Projets</h2>
+
+      <!-- Projet 1 : le routeur -->
+      <article class="projet">
+        <img src="images/hent-avel-carte.png" width="811" height="761"
+             alt="Carte de la route calculée de Brest au Fastnet, avec les isochrones toutes les 6 heures sur le champ de vent">
+        <div class="texte">
+          <p class="cadre">Projet personnel · depuis décembre 2026</p>
+          <h3>Hent Avel, routeur de course au large</h3>
+          <p>
+            On choisit un départ et une arrivée, et Hent Avel calcule la route la plus rapide à la voile
+            avec la dernière prévision de vent. J'ai écrit l'algorithme des isochrones pas à pas en Python :
+            polaire du bateau, pénalité de virement, vent GFS interpolé dans l'espace et le temps, côtes à éviter.
+          </p>
+          <ul class="points-cles">
+            <li>Brest → Fastnet en 40,9 h avec le vent réel du 28/12/2026</li>
+            <li>Vent et vagues GFS mis à jour automatiquement, partout dans le monde</li>
+            <li>488 polaires de bateaux au choix, ou une polaire importée</li>
+          </ul>
+          <p class="outils">Python · NumPy · xarray · Shapely · Pyodide · Leaflet · GitHub Actions</p>
+          <a class="bouton" href="hent-avel/">Essayer le routeur</a>
+        </div>
+      </article>
+
+      <!-- Projet 2 : The Hood -->
+      <article class="projet sans-image">
+        <div class="texte">
+          <p class="cadre">Projet de groupe · Architecture navale, SeaTech · 2026</p>
+          <h3>The Hood, tenue à la mer d'un croiseur de bataille</h3>
+          <p>
+            Étude du HMS Hood en équipe de sept : choix d'un état de mer de l'Atlantique Nord,
+            spectre JONSWAP, masse et centre de gravité à partir du devis de poids, stabilité,
+            puis réponse du navire à la houle (pilonnement, roulis, tangage) avec les RAO.
+          </p>
+          <ul class="points-cles">
+            <li>Déplacement estimé à 41 000 t, à 0,5 % de la valeur attendue</li>
+            <li>GM de 1,76 m et période de roulis de 14,6 s</li>
+            <li>Réponses significatives et amplitudes maximales sur 3 h, pour quatre incidences de houle</li>
+          </ul>
+          <p class="outils">Python · JONSWAP · RAO · Stabilité</p>
+        </div>
+      </article>
+    </section>
+
+    <!-- ===== À propos ===== -->
+    <section id="a-propos">
+      <h2>À propos</h2>
+      <p>
+        J'aime comprendre ce qui se passe entre le vent, la voile et la coque. Sur l'eau, je navigue
+        en catamaran ; à terre, je transforme ces sensations en modèles et en code.
+      </p>
+      <p>
+        La suite de Hent Avel : un VPP (programme de prédiction de vitesse) pour calculer la polaire
+        à partir du bateau lui-même, puis des calculs CFD avec OpenFOAM pour les coefficients de voile.
+      </p>
+    </section>
+
+  </main>
+
+  <footer>
+    <hr>
+    <p>© 2027 Youen Laurent · Site hébergé sur GitHub Pages</p>
+  </footer>
+
+</body>
 </html>
